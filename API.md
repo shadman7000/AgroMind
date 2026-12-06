@@ -1,0 +1,256 @@
+# API contract
+
+## Base URL and authentication
+
+The shared client reads `NEXT_PUBLIC_API_URL`. When it is unset or empty, requests
+use same-origin paths such as `/api/today`. When set, its trailing slash is removed
+and it is prefixed to each API path. Requests send JSON and use
+`credentials: "include"`.
+
+All endpoints except `/api/health` require a signed-in Auth.js session cookie.
+Unauthenticated requests return `401` with `{ "error": "Unauthorized" }`. The
+browser client does not send a `user_id`; account ownership is derived from the
+verified session. If the API base URL is cross-origin, the API host must allow the
+frontend origin with credentialed CORS, and the session cookie must be valid for
+that deployment.
+
+## Endpoints
+
+### `GET /api/health` — Live - Neon (200 or 503)
+
+No authentication required.
+
+- `200`: `{ "status": "ok", "database": "connected" }`
+- `503`: `{ "status": "error", "database": "unconfigured" }` when `DATABASE_URL`
+  is absent, or `{ "status": "error", "database": "unavailable" }` when the
+  database query fails.
+
+### `GET /api/me` — Live - Auth (200)
+
+Returns the authenticated account. No request body.
+
+```json
+{
+  "id": "google-provider-subject",
+  "name": "Example User",
+  "email": "user@example.com",
+  "image": "https://example.com/avatar.png"
+}
+```
+
+`name`, `email`, and `image` may be `null`.
+
+### `GET /api/fields` — Live - Neon (200; database failure returns 503)
+
+Returns the signed-in user's fields as a JSON array of `FieldPlot`.
+
+### `POST /api/fields` — Live - Neon (201)
+
+Request body is one `FieldPlot`; returns the created field with `201`. Invalid
+data returns `400`, an existing ID or field limit returns `409`, and database
+failures return `503`.
+
+### `PUT /api/fields` — Live - Neon (200)
+
+Replace the signed-in user's fields. Send either `{ "fields": [...] }` (an array
+of 1–7 `FieldPlot` objects) or `{ "reset": true }` to restore the demo field
+set. Returns the resulting `FieldPlot[]` with `200`; invalid data returns `400`
+and database failures return `503`.
+
+### `/api/fields/[id]` — Live - Neon
+
+- `GET` (200): returns one `FieldPlot`.
+- `PUT` (200): request body is a complete `FieldPlot` whose `id` matches the path;
+  returns the updated field.
+- `DELETE` (200): returns `{ "success": true }`. At least one field must remain.
+- Invalid update data returns `400`. Missing or non-owned IDs return `404` with
+  `{ "error": "Field not found" }`; attempting to delete the final field returns
+  `409`. Database failures return `503`.
+
+`FieldPlot` shape:
+
+```json
+{
+  "id": "field-b",
+  "name": "Plot B · East",
+  "crop": "Leafy greens",
+  "areaAcres": 0.8,
+  "statusNote": "Soil looks thirsty",
+  "moisturePct": 28,
+  "moistureHistory": [42, 39, 36, 34, 32, 30, 28],
+  "nitrogen": 22,
+  "phosphorus": 14,
+  "potassium": 19,
+  "ph": 6.1,
+  "row": 1,
+  "col": 2
+}
+```
+
+### `/api/plan` — Live - Neon (200)
+
+- `GET` (200): returns `{ "actions": PlanAction[] }`.
+- `PUT` (200): request body is `{ "actions": PlanAction[] }` to save a plan, or
+  `{ "reset": true }` to restore the demo plan. Returns
+  `{ "actions": PlanAction[] }`; invalid data returns `400` and database
+  failures return `503`.
+
+`PlanAction` shape:
+
+```json
+{
+  "id": "p1",
+  "title": "Water Plot B · 180 liters",
+  "detail": "Morning irrigation before 9am.",
+  "why": "Moisture is low, so irrigate early.",
+  "costBdt": 90,
+  "expectedBenefit": "Protect yield",
+  "category": "water",
+  "status": "pending"
+}
+```
+
+`category` is `water`, `fertilizer`, `pest`, `harvest`, or `monitor`.
+`status` is `pending`, `accepted`, or `rejected`.
+
+### `GET /api/today` — Stub - Mock (200)
+
+Returns the assembled today dashboard data with this exact response shape:
+
+```ts
+{
+  "farm": {
+    "id": "farm-demo-1",
+    "name": "Shondha Fields",
+    "location": "Savar, Dhaka",
+    "crop": "Boro rice + leafy greens",
+    "greeting": "Good morning — the field looks thirsty in plot B."
+  },
+  "fields": FieldPlot[],
+  "recentTempHistory": number[],
+  "diseaseRisks": DiseaseRisk[],
+  "marketPrices": MarketPrice[],
+  "todayJobs": TodayJob[],
+  "todayPlan": { "actions": PlanAction[] },
+  "weatherForecast": WeatherDay[],
+  "weatherStations": WeatherStation[]
+}
+```
+
+`Farm` has `id`, `name`, `location`, `crop`, and `greeting` string properties.
+Array entry shapes are specified below or in the `FieldPlot` and `PlanAction`
+sections.
+
+### `GET /api/soil` — Stub - Mock (200)
+
+Returns `SoilReading[]` (each array item has this shape):
+
+```json
+[
+  {
+    "id": "s1",
+    "fieldId": "field-b",
+    "fieldName": "Plot B · East",
+    "date": "2026-10-30",
+    "nitrogen": 22,
+    "phosphorus": 14,
+    "potassium": 19,
+    "moisturePct": 28,
+    "ph": 6.1,
+    "note": "Moisture dropped after two dry days."
+  }
+]
+```
+
+### `GET /api/weather` — Stub - Mock (200)
+
+Returns this exact response shape:
+
+```ts
+{
+  "diseaseRisks": DiseaseRisk[],
+  "monthlyOutlook": MonthlyOutlook[],
+  "weatherForecast": WeatherDay[],
+  "weatherStations": WeatherStation[]
+}
+```
+
+### `GET /api/costing` — Stub - Mock (200)
+
+Returns `MarketPrice[]` (each array item has this shape):
+
+```json
+[
+  {
+    "crop": "Boro rice",
+    "unit": "per maund",
+    "priceBdt": 1480,
+    "changePct": 2.4,
+    "market": "Savar local",
+    "priceHistory": [1410, 1425, 1440, 1455, 1460, 1472, 1480]
+  }
+]
+```
+
+### `/api/what-if` — Stub - Mock (200; POST returns 400 for invalid input)
+
+- `GET` (200): returns the default scenario as `{ "controls": WhatIfControls, "result":
+  WhatIfResult }`.
+- `POST` (200): accepts `{ "controls": WhatIfControls }` and returns the same
+  shape evaluated with those controls. Invalid inputs return `400` with
+  `{ "error": "Invalid what-if controls" }`.
+
+`WhatIfControls`:
+
+```json
+{
+  "rainProbability": 25,
+  "waterPrice": 18,
+  "laborHours": 4,
+  "greensPriceChange": 2
+}
+```
+
+`rainProbability` must be 0–100, `waterPrice` 8–40, `laborHours` 1–10, and
+`greensPriceChange` -15–15.
+
+`WhatIfResult` has this exact shape (`actions` contains `PlanAction[]`):
+
+```ts
+{
+  "rainy": false,
+  "wateringLiters": 190,
+  "fertilizerKg": 4,
+  "waterCost": 34,
+  "laborCost": 320,
+  "expectedProfitBdt": 4034,
+  "diseaseRiskPct": 35,
+  "planSummary": string,
+  "riskNote": string,
+  "actions": PlanAction[]
+}
+```
+
+## Shared response types
+
+- `DiseaseRisk`: `{ "name": string, "probabilityPct": number, "plainTalk":
+  string, "advice": string, "probabilityHistory": number[] }`
+- `MonthlyOutlook`: `{ "month": string, "avgHighC": number, "avgLowC": number,
+  "rainDays": number, "rainfallMm": number, "plainTalk": string }`
+- `WeatherDay`: `{ "day": string, "tempC": number, "humidityPct": number,
+  "rainChancePct": number, "summary": string, "highC": number, "lowC": number,
+  "windKmh": number }`
+- `WeatherStation`: `{ "id": string, "name": string, "distanceKm": number,
+  "tempC": number, "humidityPct": number, "rainfallMmToday": number,
+  "updatedLabel": string, "note": string }`
+- `TodayJob`: `{ "id": string, "title": string, "detail": string,
+  "priority": "high" | "medium" | "low", "fieldName": string,
+  "icon": "water" | "fertilizer" | "pest" | "check" }`
+- `MarketPrice`: `{ "crop": string, "unit": string, "priceBdt": number,
+  "changePct": number, "market": string, "priceHistory": number[] }`
+- `SoilReading`: `{ "id": string, "fieldId": string, "fieldName": string,
+  "date": string, "nitrogen": number, "phosphorus": number, "potassium": number,
+  "moisturePct": number, "ph": number, "note": string }`
+
+All mock-backed responses remain protected and are placeholders for future data
+providers.

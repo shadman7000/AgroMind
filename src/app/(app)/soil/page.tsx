@@ -1,8 +1,10 @@
 ﻿"use client";
 
+import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { soilHistory } from "@/mocks";
+import { getSoil } from "@/lib/api";
+import { useApiResource } from "@/lib/useApiResource";
 
 function Nutrient({
   name,
@@ -29,6 +31,19 @@ function Nutrient({
 
 export default function SoilPage() {
   const { t } = useLocale();
+  const { data: soilHistory, loading, error, retry } = useApiResource(getSoil);
+
+  if (loading || error || !soilHistory) {
+    return (
+      <ApiPageState
+        loading={loading}
+        loadingText={t("api.loading")}
+        errorText={t("api.error")}
+        retryText={t("api.retry")}
+        onRetry={retry}
+      />
+    );
+  }
 
   return (
     <PageEnter>

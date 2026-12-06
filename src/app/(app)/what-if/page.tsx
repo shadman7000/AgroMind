@@ -1,17 +1,64 @@
 ﻿"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { softSpring } from "@/lib/motion";
-import { defaultWhatIf, evaluateWhatIf } from "@/mocks";
+import { getWhatIf, postWhatIf, type WhatIfResult } from "@/lib/api";
+import { useApiResource } from "@/lib/useApiResource";
 import type { WhatIfControls } from "@/mocks/types";
 
 export default function WhatIfPage() {
   const { t } = useLocale();
-  const [controls, setControls] = useState<WhatIfControls>(defaultWhatIf);
-  const result = useMemo(() => evaluateWhatIf(controls), [controls]);
+  const resource = useApiResource(getWhatIf);
+  const [controlsOverride, setControlsOverride] = useState<WhatIfControls | null>(null);
+  const [resultOverride, setResultOverride] = useState<WhatIfResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
+  const [submitAttempt, setSubmitAttempt] = useState(0);
+  const controls = controlsOverride ?? resource.data?.controls;
+  const result = resultOverride ?? resource.data?.result;
+
+  useEffect(() => {
+    if (!controlsOverride) return;
+
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      setSubmitting(true);
+      setSubmitError(false);
+      void postWhatIf(controlsOverride)
+        .then((response) => {
+          if (active) setResultOverride(response.result);
+        })
+        .catch(() => {
+          if (active) setSubmitError(true);
+        })
+        .finally(() => {
+          if (active) setSubmitting(false);
+        });
+    }, 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [controlsOverride, submitAttempt]);
+
+  if (resource.loading || resource.error || !resource.data || !controls || !result) {
+    return (
+      <ApiPageState
+        loading={resource.loading}
+        loadingText={t("api.loading")}
+        errorText={t("api.error")}
+        retryText={t("api.retry")}
+        onRetry={resource.retry}
+      />
+    );
+  }
+
+  const initialControls = resource.data.controls;
 
   const controlsMeta: {
     key: keyof WhatIfControls;
@@ -93,7 +140,7 @@ export default function WhatIfPage() {
               <button
                 type="button"
                 className="btn btn-secondary text-sm"
-                onClick={() => setControls(defaultWhatIf)}
+                onClick={() => setControlsOverride(initialControls)}
               >
                 {t("common.reset")}
               </button>
@@ -105,7 +152,7 @@ export default function WhatIfPage() {
                   key={chip.label}
                   type="button"
                   className="rounded-none border border-[rgba(22,21,20,0.16)] bg-[rgba(243,239,230,0.9)] px-3 py-1.5 text-xs font-semibold text-[var(--soil-deep)] hover:bg-white"
-                  onClick={() => setControls((c) => ({ ...c, ...chip.patch }))}
+                  onClick={() => setControlsOverride((current) => ({ ...controls, ...current, ...chip.patch }))}
                 >
                   {chip.label}
                 </button>
@@ -128,7 +175,8 @@ export default function WhatIfPage() {
                     step={c.step}
                     value={controls[c.key]}
                     onChange={(e) =>
-                      setControls((prev) => ({
+                      setControlsOverride((prev) => ({
+                        ...controls,
                         ...prev,
                         [c.key]: Number(e.target.value),
                       }))
@@ -149,6 +197,23 @@ export default function WhatIfPage() {
               transition={softSpring}
               className="space-y-4"
             >
+              {submitError ? (
+                <div role="alert" className="space-y-2 text-sm text-[var(--danger)]">
+                  <p>{t("api.error")}</p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setSubmitAttempt((attempt) => attempt + 1)}
+                  >
+                    {t("api.retry")}
+                  </button>
+                </div>
+              ) : submitting ? (
+                <p role="status" className="animate-pulse text-sm text-[var(--muted)]">
+                  {t("api.submitting")}
+                </p>
+              ) : null}
+
               <div className="panel space-y-3 p-3.5 sm:p-6">
                 <h2 className="display text-2xl text-[var(--ink)]">
                   {result.rainy ? t("whatif.rainyPath") : t("whatif.dryPath")}

@@ -1,45 +1,34 @@
-import { fields as seedFields } from "@/mocks";
+import { apiRequest } from "@/lib/apiClient";
 import type { FieldPlot } from "@/mocks/types";
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  if (!response.ok) {
-    throw new Error(`Fields request failed (${response.status})`);
-  }
-  return response.json() as Promise<T>;
-}
-
 export function loadFields() {
-  return request<FieldPlot[]>("/api/fields", { cache: "no-store" });
+  return apiRequest<FieldPlot[]>("/api/fields", { cache: "no-store" });
 }
 
 export function createField(field: FieldPlot) {
-  return request<FieldPlot>("/api/fields", {
+  return apiRequest<FieldPlot>("/api/fields", {
     method: "POST",
     body: JSON.stringify(field),
   });
 }
 
 export function saveField(field: FieldPlot) {
-  return request<FieldPlot>(`/api/fields/${encodeURIComponent(field.id)}`, {
+  return apiRequest<FieldPlot>(`/api/fields/${encodeURIComponent(field.id)}`, {
     method: "PUT",
     body: JSON.stringify(field),
   });
 }
 
 export function deleteField(id: string) {
-  return request<{ success: true }>(`/api/fields/${encodeURIComponent(id)}`, {
+  return apiRequest<{ success: true }>(`/api/fields/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
 
 export function resetFields() {
-  return request<FieldPlot[]>("/api/fields", {
+  return apiRequest<FieldPlot[]>("/api/fields", {
     method: "PUT",
-    body: JSON.stringify({ fields: seedFields }),
+    body: JSON.stringify({ reset: true }),
   });
 }
 

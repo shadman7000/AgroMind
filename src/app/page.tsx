@@ -5,7 +5,6 @@ import { signIn } from "next-auth/react";
 import { DemoBadge } from "@/components/DemoBadge";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { farm } from "@/mocks";
 
 export default function LoginPage() {
   const { t } = useLocale();
@@ -33,7 +32,7 @@ export default function LoginPage() {
           </div>
 
           <div className="border border-[var(--ink)] bg-[var(--parchment)] px-4 py-3 text-sm text-[var(--leaf-deep)]">
-            {t("login.demoFarm")} <strong>{farm.name}</strong> · {farm.location}
+            {t("login.demoFarmInfo")}
           </div>
 
           <button

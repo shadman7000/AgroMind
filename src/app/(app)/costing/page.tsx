@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { Sparkline } from "@/components/Sparkline";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { marketPrices } from "@/mocks";
+import { getCosting } from "@/lib/api";
+import { useApiResource } from "@/lib/useApiResource";
 
 const cropKey: Record<string, string> = {
   "Boro rice": "crop.boro",
@@ -23,6 +25,7 @@ const marketKey: Record<string, string> = {
 
 export default function CostingPage() {
   const { t } = useLocale();
+  const { data: marketPrices, loading, error, retry } = useApiResource(getCosting);
   const [yieldKg, setYieldKg] = useState(120);
   const [pricePerKg, setPricePerKg] = useState(42);
   const [waterCost, setWaterCost] = useState(90);
@@ -42,6 +45,18 @@ export default function CostingPage() {
     { label: t("costing.fert"), value: fertCost, setter: setFertCost },
     { label: t("costing.labor"), value: laborCost, setter: setLaborCost },
   ];
+
+  if (loading || error || !marketPrices) {
+    return (
+      <ApiPageState
+        loading={loading}
+        loadingText={t("api.loading")}
+        errorText={t("api.error")}
+        retryText={t("api.retry")}
+        onRetry={retry}
+      />
+    );
+  }
 
   return (
     <PageEnter>

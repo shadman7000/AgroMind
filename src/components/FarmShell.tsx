@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/DemoBadge";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { farm } from "@/mocks";
 
 const links = [
   { href: "/today", labelKey: "nav.today" },
@@ -32,7 +31,7 @@ export function FarmShell({ children }: { children: ReactNode }) {
             <div>
               <p className="display text-2xl text-[var(--newsprint)] sm:text-3xl">AgroMind</p>
               <p className="font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.16em] text-[rgba(243,239,230,0.7)]">
-                {farm.name} · {farm.location}
+                {t("shell.subtitle")}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">

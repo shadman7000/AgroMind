@@ -57,9 +57,12 @@ is reachable and `503` when `DATABASE_URL` is missing or the database is unavail
 
 The first authenticated request to `/api/fields` or `/api/plan` creates the
 `fields` and `plans` tables if needed. Data is scoped by Google's stable account
-subject. Weather, soil, costing, and what-if continue to use local mock data.
-The API is same-origin with the frontend, so no CORS configuration or frontend API
-URL variable is needed.
+subject. Weather, soil, costing, and what-if are served by protected API stubs
+that currently return mock data.
+The API is same-origin with the frontend by default, so no CORS configuration or
+frontend API URL is needed. `NEXT_PUBLIC_API_URL` is optional and can point the
+shared client at another API origin; leave it empty for same-origin `/api` routes.
+See [API.md](API.md) for endpoint contracts.
 
 ## Walkthrough
 

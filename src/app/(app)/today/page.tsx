@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { JobCard } from "@/components/JobCard";
+import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { SoilGauge } from "@/components/SoilGauge";
 import { Sparkline } from "@/components/Sparkline";
@@ -14,18 +15,9 @@ import {
   WeatherMark,
 } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { getToday } from "@/lib/api";
 import { staggerContainer, staggerItem } from "@/lib/motion";
-import {
-  diseaseRisks,
-  farm,
-  fields,
-  marketPrices,
-  recentTempHistory,
-  todayJobs,
-  todayPlan,
-  weatherForecast,
-  weatherStations,
-} from "@/mocks";
+import { useApiResource } from "@/lib/useApiResource";
 
 const weatherDayKey = ["wx.today", "wx.tomorrow", "wx.dayAfter", "wx.wed"] as const;
 const weatherSummaryKey = [
@@ -101,6 +93,31 @@ function GlanceCard({
 export default function TodayPage() {
   const { t } = useLocale();
   const reduce = useReducedMotion();
+  const { data, loading, error, retry } = useApiResource(getToday);
+
+  if (loading || error || !data) {
+    return (
+      <ApiPageState
+        loading={loading}
+        loadingText={t("api.loading")}
+        errorText={t("api.error")}
+        retryText={t("api.retry")}
+        onRetry={retry}
+      />
+    );
+  }
+
+  const {
+    diseaseRisks,
+    farm,
+    fields,
+    marketPrices,
+    recentTempHistory,
+    todayJobs,
+    todayPlan,
+    weatherForecast,
+    weatherStations,
+  } = data;
   const todayWeather = weatherForecast[0];
   const driest = [...fields].sort((a, b) => a.moisturePct - b.moisturePct)[0];
   const topRiskIndex = diseaseRisks
