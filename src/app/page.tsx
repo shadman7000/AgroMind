@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { motion } from "framer-motion";
+import { signIn } from "next-auth/react";
 import { DemoBadge } from "@/components/DemoBadge";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -36,9 +36,13 @@ export default function LoginPage() {
             {t("login.demoFarm")} <strong>{farm.name}</strong> · {farm.location}
           </div>
 
-          <Link href="/today" className="btn btn-primary w-full sm:w-auto">
+          <button
+            type="button"
+            className="btn btn-primary w-full sm:w-auto"
+            onClick={() => signIn("google", { callbackUrl: "/today" })}
+          >
             {t("login.continue")}
-          </Link>
+          </button>
           <p className="text-xs text-[var(--muted)]">{t("login.authNote")}</p>
         </div>
       </motion.div>

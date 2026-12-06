@@ -45,7 +45,10 @@ export const en: Messages = {
     "A calm helper for daily farm decisions — soil, weather, costs, and a clear plan you can accept or reject.",
   "login.demoFarm": "Demo farm:",
   "login.continue": "Continue with Google",
-  "login.authNote": "Google sign-in is mocked in this build — wire real auth when connecting the backend.",
+  "login.authNote": "Sign in with Google to keep your fields and plan private to your account.",
+  "field.apiError": "Could not load or save fields. Please try again.",
+  "plan.apiError": "Could not load or save your plan. Please try again.",
+  "plan.loading": "Loading your plan…",
 
   "today.briefing": "Morning briefing · {farm}",
   "today.jobsHeadline": "You have {count} jobs today.",

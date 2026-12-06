@@ -30,29 +30,36 @@ Open [http://localhost:3000](http://localhost:3000).
 
 - Next.js + TypeScript + Tailwind CSS
 - Framer Motion
-- Local data in `src/mocks/` (swap for live APIs later)
+- Auth.js v5 Google OAuth with JWT sessions
+- Neon Postgres for account-scoped fields and plans; weather, soil, costing, and what-if remain mocked
 
 ## Staging API and Neon
 
 The app includes a same-origin API health endpoint at `/api/health`. It checks that
 the server can connect to Neon and run a query. It returns `200` when the database
 is reachable and `503` when `DATABASE_URL` is missing or the database is unavailable.
-The demo header checks this endpoint and shows the API connection status.
 
-To configure staging on Vercel:
+### Google OAuth and Vercel
 
-1. Rotate the Neon database password if its connection string has been shared, then
-   copy the replacement connection string from Neon.
-2. In Vercel, open the project’s **Settings → Environment Variables** and add
-   `DATABASE_URL` for the **Preview** and/or **Production** environment.
-   Keep it server-only (do not add a `NEXT_PUBLIC_` prefix), then redeploy.
-3. Use the resulting deployment URL followed by `/api/health` as the health check,
-   for example `https://your-project.vercel.app/api/health`.
+1. In Google Cloud Console, create an OAuth client ID for a **Web application**.
+   Add these authorized redirect URIs:
+   - Local: `http://localhost:3000/api/auth/callback/google`
+   - Vercel: `https://YOUR-DEPLOYMENT-DOMAIN/api/auth/callback/google`
+2. Copy `.env.example` to `.env.local` for local development and set
+   `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, and `AUTH_GOOGLE_SECRET`.
+   Generate a unique secret with `npx auth secret`.
+3. In Vercel **Settings → Environment Variables**, set the same four variables
+   for each environment you deploy (Preview and/or Production), then redeploy.
+   Keep all four server-side; do not use a `NEXT_PUBLIC_` prefix.
+4. Visit the deployment root to sign in. The protected app pages redirect to `/`
+   when no session exists. The health check is
+   `https://YOUR-DEPLOYMENT-DOMAIN/api/health`.
 
-For local development, copy `.env.example` to `.env.local` and set `DATABASE_URL`
-to the rotated Neon connection string. The API is same-origin with the frontend,
-so no CORS configuration or frontend API URL variable is needed. Application pages
-still use mock data; this first staging endpoint verifies API and database connectivity.
+The first authenticated request to `/api/fields` or `/api/plan` creates the
+`fields` and `plans` tables if needed. Data is scoped by Google's stable account
+subject. Weather, soil, costing, and what-if continue to use local mock data.
+The API is same-origin with the frontend, so no CORS configuration or frontend API
+URL variable is needed.
 
 ## Walkthrough
 

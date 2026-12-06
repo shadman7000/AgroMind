@@ -9,10 +9,12 @@ export function PlanActionCard({
   action,
   onAccept,
   onReject,
+  disabled = false,
 }: {
   action: PlanAction;
   onAccept: () => void;
   onReject: () => void;
+  disabled?: boolean;
 }) {
   const { t } = useLocale();
 
@@ -67,6 +69,7 @@ export function PlanActionCard({
           <motion.button
             type="button"
             className="btn btn-accept"
+            disabled={disabled}
             whileTap={{ scale: 0.98 }}
             onClick={onAccept}
           >
@@ -75,6 +78,7 @@ export function PlanActionCard({
           <motion.button
             type="button"
             className="btn btn-reject"
+            disabled={disabled}
             whileTap={{ scale: 0.98 }}
             onClick={onReject}
           >

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { signOut, useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/DemoBadge";
@@ -21,6 +22,7 @@ const links = [
 export function FarmShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { t } = useLocale();
+  const { data: session } = useSession();
 
   return (
     <div className="farm-shell min-h-screen">
@@ -39,12 +41,18 @@ export function FarmShell({ children }: { children: ReactNode }) {
                 {t("common.demo")}
               </span>
               <DemoBadge />
-              <Link
-                href="/"
+              {session?.user ? (
+                <span className="max-w-40 truncate text-xs text-[var(--newsprint)]">
+                  {session.user.name ?? session.user.email}
+                </span>
+              ) : null}
+              <button
+                type="button"
                 className="border border-[var(--newsprint)] px-3 py-2 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-widest text-[var(--newsprint)] hover:bg-[var(--newsprint)] hover:text-[var(--ink)]"
+                onClick={() => signOut({ callbackUrl: "/" })}
               >
                 {t("common.signOut")}
-              </Link>
+              </button>
             </div>
           </div>
           <nav className="flex gap-1 overflow-x-auto pb-1" aria-label={t("nav.main")}>

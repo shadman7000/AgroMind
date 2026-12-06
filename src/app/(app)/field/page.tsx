@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PageEnter } from "@/components/PageEnter";
 import { FieldEditor } from "@/components/FieldEditor";
@@ -8,7 +8,14 @@ import { FieldMap } from "@/components/FieldMap";
 import { SoilGauge } from "@/components/SoilGauge";
 import { DropMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { createEmptyField, loadFields, saveFields } from "@/lib/fieldStore";
+import {
+  createEmptyField,
+  createField,
+  deleteField as deleteFieldRequest,
+  loadFields,
+  resetFields,
+  saveField,
+} from "@/lib/fieldStore";
 import { farm } from "@/mocks";
 import type { FieldPlot } from "@/mocks/types";
 
@@ -17,18 +24,43 @@ export default function FieldPage() {
   const [plots, setPlots] = useState<FieldPlot[]>([]);
   const [selectedId, setSelectedId] = useState("field-b");
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const initialLoadComplete = useRef(false);
 
   useEffect(() => {
-    const loaded = loadFields();
-    setPlots(loaded);
-    setSelectedId(loaded.find((f) => f.id === "field-b")?.id ?? loaded[0]?.id ?? "");
-    setReady(true);
-  }, []);
+    let cancelled = false;
+    loadFields()
+      .then((loaded) => {
+        if (cancelled) return;
+        setPlots(loaded);
+        setSelectedId(loaded.find((f) => f.id === "field-b")?.id ?? loaded[0]?.id ?? "");
+        setReady(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError(t("field.apiError"));
+        setReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
 
   useEffect(() => {
-    if (!ready) return;
-    saveFields(plots);
-  }, [plots, ready]);
+    if (!ready || !initialLoadComplete.current || plots.length === 0) {
+      if (ready) initialLoadComplete.current = true;
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      Promise.all(plots.map((field) => saveField(field))).catch(() => {
+        setError(t("field.apiError"));
+      });
+    }, 400);
+
+    return () => window.clearTimeout(timeout);
+  }, [plots, ready, t]);
 
   const focus = plots.find((f) => f.id === selectedId) ?? plots[0];
   const thirsty = focus ? focus.moisturePct < 35 : false;
@@ -39,33 +71,51 @@ export default function FieldPage() {
     setPlots((prev) => prev.map((f) => (f.id === next.id ? next : f)));
   }
 
-  function addField() {
+  async function addField() {
     if (!canAdd) return;
     const created = createEmptyField(plots.length);
-    setPlots((prev) => [...prev, created]);
-    setSelectedId(created.id);
+    try {
+      await createField(created);
+      setPlots((prev) => [...prev, created]);
+      setSelectedId(created.id);
+      setError(null);
+    } catch {
+      setError(t("field.apiError"));
+    }
   }
 
-  function deleteField() {
+  async function deleteField() {
     if (!focus || !canDelete) return;
     if (!window.confirm(t("field.deleteConfirm", { name: focus.name }))) return;
-    const remaining = plots.filter((f) => f.id !== focus.id);
-    setPlots(remaining);
-    setSelectedId(remaining[0]?.id ?? "");
+    try {
+      await deleteFieldRequest(focus.id);
+      const remaining = plots.filter((f) => f.id !== focus.id);
+      setPlots(remaining);
+      setSelectedId(remaining[0]?.id ?? "");
+      setError(null);
+    } catch {
+      setError(t("field.apiError"));
+    }
   }
 
-  function resetDemo() {
+  async function resetDemo() {
     if (!window.confirm(t("field.resetConfirm"))) return;
-    localStorage.removeItem("agromind-fields-v1");
-    const fresh = loadFields();
-    setPlots(fresh);
-    setSelectedId(fresh.find((f) => f.id === "field-b")?.id ?? fresh[0]?.id ?? "");
+    try {
+      const fresh = await resetFields();
+      setPlots(fresh);
+      setSelectedId(fresh.find((f) => f.id === "field-b")?.id ?? fresh[0]?.id ?? "");
+      setError(null);
+    } catch {
+      setError(t("field.apiError"));
+    }
   }
 
   if (!ready || !focus) {
     return (
       <PageEnter>
-        <p className="text-sm text-[var(--muted)]">{t("field.loading")}</p>
+        <p role={error ? "alert" : undefined} className="text-sm text-[var(--muted)]">
+          {error ?? t("field.loading")}
+        </p>
       </PageEnter>
     );
   }
@@ -83,6 +133,11 @@ export default function FieldPage() {
             </h1>
             <p className="max-w-2xl text-[var(--muted)]">{t("field.blurb")}</p>
           </div>
+          {error ? (
+            <p role="alert" className="text-sm text-[var(--danger)]">
+              {error}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" onClick={addField} disabled={!canAdd}>
               {t("field.add")}
