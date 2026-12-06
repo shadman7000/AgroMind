@@ -1,43 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { PlanActionCard } from "@/components/PlanActionCard";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { softSpring } from "@/lib/motion";
-import { cloneActions, todayPlan } from "@/mocks";
-import { loadPlan, savePlan } from "@/lib/planStore";
+import { loadPlan, resetPlan, savePlan } from "@/lib/planStore";
 import type { PlanAction } from "@/mocks/types";
+import { useApiResource } from "@/lib/useApiResource";
 
 export default function PlanPage() {
   const { t } = useLocale();
-  const [actions, setActions] = useState<PlanAction[]>([]);
-  const [generated, setGenerated] = useState(false);
-  const [ready, setReady] = useState(false);
+  const resource = useApiResource(loadPlan);
+  const actions = resource.data ?? [];
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadPlan()
-      .then((loaded) => {
-        if (cancelled) return;
-        setActions(loaded);
-        setGenerated(true);
-        setReady(true);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setError(t("plan.apiError"));
-        setReady(true);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [t]);
+  const [mutationError, setMutationError] = useState(false);
 
   const accepted = actions.filter((a) => a.status === "accepted").length;
   const rejected = actions.filter((a) => a.status === "rejected").length;
@@ -46,10 +26,10 @@ export default function PlanPage() {
     setSaving(true);
     try {
       await savePlan(next);
-      setActions(next);
-      setError(null);
+      resource.setData(next);
+      setMutationError(false);
     } catch {
-      setError(t("plan.apiError"));
+      setMutationError(true);
     } finally {
       setSaving(false);
     }
@@ -61,15 +41,25 @@ export default function PlanPage() {
   }
 
   function regenerate() {
-    void persistActions(cloneActions(todayPlan.actions));
-    setGenerated(true);
+    setSaving(true);
+    void resetPlan()
+      .then((resetActions) => {
+        resource.setData(resetActions);
+        setMutationError(false);
+      })
+      .catch(() => setMutationError(true))
+      .finally(() => setSaving(false));
   }
 
-  if (!ready) {
+  if (resource.loading || resource.error || !resource.data) {
     return (
-      <PageEnter>
-        <p className="text-sm text-[var(--muted)]">{t("plan.loading")}</p>
-      </PageEnter>
+      <ApiPageState
+        loading={resource.loading}
+        loadingText={t("api.loading")}
+        errorText={t("api.error")}
+        retryText={t("api.retry")}
+        onRetry={resource.retry}
+      />
     );
   }
 
@@ -98,10 +88,15 @@ export default function PlanPage() {
             {t("plan.tryWhatIf")}
           </Link>
         </div>
-        {error ? (
-          <p role="alert" className="text-sm text-[var(--danger)]">
-            {error}
-          </p>
+        {mutationError ? (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-[var(--danger)]">
+              {t("plan.apiError")}
+            </p>
+            <button type="button" className="btn btn-secondary" onClick={resource.retry}>
+              {t("api.retry")}
+            </button>
+          </div>
         ) : null}
 
         <motion.div layout className="panel space-y-3 p-3.5 sm:p-6" transition={softSpring}>
@@ -121,19 +116,17 @@ export default function PlanPage() {
         </motion.div>
 
         <AnimatePresence mode="popLayout">
-          {generated ? (
-            <motion.div layout className="grid gap-3 sm:gap-4" transition={softSpring}>
-              {actions.map((action) => (
-                <PlanActionCard
-                  key={action.id}
-                  action={action}
-                  disabled={saving}
-                  onAccept={() => setStatus(action.id, "accepted")}
-                  onReject={() => setStatus(action.id, "rejected")}
-                />
-              ))}
-            </motion.div>
-          ) : null}
+          <motion.div layout className="grid gap-3 sm:gap-4" transition={softSpring}>
+            {actions.map((action) => (
+              <PlanActionCard
+                key={action.id}
+                action={action}
+                disabled={saving}
+                onAccept={() => setStatus(action.id, "accepted")}
+                onReject={() => setStatus(action.id, "rejected")}
+              />
+            ))}
+          </motion.div>
         </AnimatePresence>
       </section>
     </PageEnter>

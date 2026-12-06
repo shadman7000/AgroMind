@@ -85,6 +85,13 @@ export async function PUT(request: Request) {
     if (
       typeof body === "object" &&
       body !== null &&
+      "reset" in body &&
+      body.reset === true
+    ) {
+      fields = seedFields;
+    } else if (
+      typeof body === "object" &&
+      body !== null &&
       "fields" in body &&
       Array.isArray(body.fields)
     ) {

@@ -1,4 +1,4 @@
-import { todayPlan } from "@/mocks";
+import { cloneActions, todayPlan } from "@/mocks";
 import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
 import { getDatabase } from "@/lib/database";
@@ -33,10 +33,19 @@ export async function PUT(request: Request) {
   let actions;
   try {
     const body: unknown = await request.json();
-    actions =
-      typeof body === "object" && body !== null && "actions" in body
-        ? parsePlanActions(body.actions)
-        : null;
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "reset" in body &&
+      body.reset === true
+    ) {
+      actions = cloneActions(todayPlan.actions);
+    } else {
+      actions =
+        typeof body === "object" && body !== null && "actions" in body
+          ? parsePlanActions(body.actions)
+          : null;
+    }
   } catch {
     return privateJson({ error: "Invalid plan data" }, 400);
   }

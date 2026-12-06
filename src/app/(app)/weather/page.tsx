@@ -1,9 +1,11 @@
 ﻿"use client";
 
+import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { LeafMark, WeatherMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { diseaseRisks, monthlyOutlook, weatherForecast, weatherStations } from "@/mocks";
+import { getWeather } from "@/lib/api";
+import { useApiResource } from "@/lib/useApiResource";
 
 const weatherDayKey = ["wx.today", "wx.tomorrow", "wx.dayAfter", "wx.wed"] as const;
 const weatherSummaryKey = [
@@ -17,6 +19,21 @@ const diseaseKeys = ["blight", "powdery", "root"] as const;
 
 export default function WeatherPage() {
   const { t } = useLocale();
+  const { data, loading, error, retry } = useApiResource(getWeather);
+
+  if (loading || error || !data) {
+    return (
+      <ApiPageState
+        loading={loading}
+        loadingText={t("api.loading")}
+        errorText={t("api.error")}
+        retryText={t("api.retry")}
+        onRetry={retry}
+      />
+    );
+  }
+
+  const { diseaseRisks, monthlyOutlook, weatherForecast, weatherStations } = data;
 
   return (
     <PageEnter>
