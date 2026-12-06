@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { PageEnter } from "@/components/PageEnter";
@@ -8,23 +8,69 @@ import { PlanActionCard } from "@/components/PlanActionCard";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { softSpring } from "@/lib/motion";
 import { cloneActions, todayPlan } from "@/mocks";
+import { loadPlan, savePlan } from "@/lib/planStore";
 import type { PlanAction } from "@/mocks/types";
 
 export default function PlanPage() {
   const { t } = useLocale();
-  const [actions, setActions] = useState<PlanAction[]>(() => cloneActions(todayPlan.actions));
-  const [generated, setGenerated] = useState(true);
+  const [actions, setActions] = useState<PlanAction[]>([]);
+  const [generated, setGenerated] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadPlan()
+      .then((loaded) => {
+        if (cancelled) return;
+        setActions(loaded);
+        setGenerated(true);
+        setReady(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError(t("plan.apiError"));
+        setReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
 
   const accepted = actions.filter((a) => a.status === "accepted").length;
   const rejected = actions.filter((a) => a.status === "rejected").length;
 
+  async function persistActions(next: PlanAction[]) {
+    setSaving(true);
+    try {
+      await savePlan(next);
+      setActions(next);
+      setError(null);
+    } catch {
+      setError(t("plan.apiError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function setStatus(id: string, status: PlanAction["status"]) {
-    setActions((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+    const next = actions.map((action) => (action.id === id ? { ...action, status } : action));
+    void persistActions(next);
   }
 
   function regenerate() {
-    setActions(cloneActions(todayPlan.actions));
+    void persistActions(cloneActions(todayPlan.actions));
     setGenerated(true);
+  }
+
+  if (!ready) {
+    return (
+      <PageEnter>
+        <p className="text-sm text-[var(--muted)]">{t("plan.loading")}</p>
+      </PageEnter>
+    );
   }
 
   return (
@@ -42,6 +88,7 @@ export default function PlanPage() {
           <motion.button
             type="button"
             className="btn btn-primary"
+            disabled={saving}
             whileTap={{ scale: 0.98 }}
             onClick={regenerate}
           >
@@ -51,6 +98,11 @@ export default function PlanPage() {
             {t("plan.tryWhatIf")}
           </Link>
         </div>
+        {error ? (
+          <p role="alert" className="text-sm text-[var(--danger)]">
+            {error}
+          </p>
+        ) : null}
 
         <motion.div layout className="panel space-y-3 p-3.5 sm:p-6" transition={softSpring}>
           <p className="text-xs font-bold uppercase tracking-wide text-[var(--soil)]">
@@ -75,6 +127,7 @@ export default function PlanPage() {
                 <PlanActionCard
                   key={action.id}
                   action={action}
+                  disabled={saving}
                   onAccept={() => setStatus(action.id, "accepted")}
                   onReject={() => setStatus(action.id, "rejected")}
                 />
