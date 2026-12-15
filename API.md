@@ -191,6 +191,60 @@ Returns `MarketPrice[]` (each array item has this shape):
   }
 ]
 ```
+### `GET /api/market/prices` — Live - Neon Postgres (200)
+
+Returns market prices stored in the `market_prices` table in Neon Postgres.
+
+- Requires an authenticated session.
+- On first request, the table is created if it does not exist.
+- Initial market prices are seeded from demo data.
+- Existing prices are preserved; the endpoint does not overwrite them.
+- These are persisted demo prices, not a live market feed.
+
+Returns `MarketPrice[]` using the same response structure documented for `GET /api/costing`.
+
+
+POST /api/costing/estimate — Live - Calculation (200)
+
+Calculates estimated crop yield, revenue, total costs, and profit.
+
+Request body:
+{
+  "acres": 1,
+  "expectedYieldKgPerAcre": 120,
+  "expectedPricePerKg": 42,
+  "waterCostBdt": 90,
+  "fertilizerCostBdt": 112,
+  "laborCostBdt": 250,
+  "otherCostBdt": 0
+}
+
+All required values must be non-negative numbers. acres and expectedYieldKgPerAcre must be greater than zero. otherCostBdt is optional.
+
+200 response:
+{
+  "acres": 1,
+  "totalYieldKg": 120,
+  "revenueBdt": 5040,
+  "totalCostBdt": 452,
+  "estimatedProfitBdt": 4588,
+  "breakdown": {
+    "waterCostBdt": 90,
+    "fertilizerCostBdt": 112,
+    "laborCostBdt": 250,
+    "otherCostBdt": 0
+  }
+}
+
+400: Invalid JSON body or invalid costing inputs.
+401: Unauthorized.
+500: Unable to calculate estimate.
+
+Formula:
+Total yield = acres × expected yield per acre.
+Revenue = total yield × expected price per kg.
+Total cost = water + fertilizer + labor + other costs.
+Estimated profit = revenue − total cost.
 
 ### `/api/what-if` — Stub - Mock (200; POST returns 400 for invalid input)
 

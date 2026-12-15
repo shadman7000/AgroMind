@@ -49,6 +49,29 @@ export type WhatIfData = {
   controls: WhatIfControls;
   result: WhatIfResult;
 };
+export type CostingInput = {
+  acres: number;
+  expectedYieldKgPerAcre: number;
+  expectedPricePerKg: number;
+  waterCostBdt: number;
+  fertilizerCostBdt: number;
+  laborCostBdt: number;
+  otherCostBdt?: number;
+};
+
+export type CostingEstimate = {
+  acres: number;
+  totalYieldKg: number;
+  revenueBdt: number;
+  totalCostBdt: number;
+  estimatedProfitBdt: number;
+  breakdown: {
+    waterCostBdt: number;
+    fertilizerCostBdt: number;
+    laborCostBdt: number;
+    otherCostBdt: number;
+  };
+};
 
 export function getToday() {
   return apiRequest<TodayData>("/api/today");
@@ -63,9 +86,8 @@ export function getWeather() {
 }
 
 export function getCosting() {
-  return apiRequest<MarketPrice[]>("/api/costing");
+  return apiRequest<MarketPrice[]>("/api/market/prices");
 }
-
 export function getWhatIf() {
   return apiRequest<WhatIfData>("/api/what-if");
 }
@@ -74,5 +96,11 @@ export function postWhatIf(controls: WhatIfControls) {
   return apiRequest<WhatIfData>("/api/what-if", {
     method: "POST",
     body: JSON.stringify({ controls }),
+  });
+}
+export function postCostingEstimate(input: CostingInput) {
+  return apiRequest<CostingEstimate>("/api/costing/estimate", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
 }

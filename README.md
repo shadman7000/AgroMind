@@ -31,7 +31,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - Next.js + TypeScript + Tailwind CSS
 - Framer Motion
 - Auth.js v5 Google OAuth with JWT sessions
-- Neon Postgres for account-scoped fields and plans; weather, soil, costing, and what-if remain mocked
+- Neon Postgres for account-scoped fields, plans, and persisted market prices; weather, soil, and what-if remain mocked; costing estimates are calculated by the API
 
 ## Staging API and Neon
 
@@ -55,13 +55,21 @@ is reachable and `503` when `DATABASE_URL` is missing or the database is unavail
    when no session exists. The health check is
    `https://YOUR-DEPLOYMENT-DOMAIN/api/health`.
 
-The first authenticated request to `/api/fields` or `/api/plan` creates the
-`fields` and `plans` tables if needed. Data is scoped by Google's stable account
-subject. Weather, soil, costing, and what-if are served by protected API stubs
-that currently return mock data.
+The first authenticated request to `/api/fields` or `/api/plan` creates the `fields` and `plans` tables if needed. Data is scoped by Google's stable account subject. Weather, soil, and what-if are served by protected API stubs that currently return mock data. Market prices are stored in Neon Postgres and served through the protected `/api/market/prices` endpoint. The costing estimate is calculated through the protected `/api/costing/estimate` endpoint.
+
 The API is same-origin with the frontend by default, so no CORS configuration or
 frontend API URL is needed. `NEXT_PUBLIC_API_URL` is optional and can point the
 shared client at another API origin; leave it empty for same-origin `/api` routes.
+### Costing estimate formula
+
+The costing estimate API calculates expected crop yield, revenue, total production cost, and estimated profit.
+
+- **Total yield (kg)** = Acres × Expected yield per acre
+- **Revenue (BDT)** = Total yield × Expected price per kg
+- **Total cost (BDT)** = Water cost + Fertilizer cost + Labor cost + Other costs
+- **Estimated profit (BDT)** = Revenue − Total cost
+
+The calculation is deterministic: the same valid inputs always produce the same estimate. All costs and prices are provided in BDT.
 See [API.md](API.md) for endpoint contracts.
 
 ## Walkthrough

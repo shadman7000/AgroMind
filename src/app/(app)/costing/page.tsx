@@ -6,7 +6,12 @@ import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { Sparkline } from "@/components/Sparkline";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { getCosting } from "@/lib/api";
+import {
+  getCosting,
+  postCostingEstimate,
+  type CostingEstimate,
+} from "@/lib/api";
+
 import { useApiResource } from "@/lib/useApiResource";
 
 const cropKey: Record<string, string> = {
@@ -31,13 +36,37 @@ export default function CostingPage() {
   const [waterCost, setWaterCost] = useState(90);
   const [fertCost, setFertCost] = useState(112);
   const [laborCost, setLaborCost] = useState(250);
+  const [estimate, setEstimate] = useState<CostingEstimate | null>(null);
+
+const [estimateLoading, setEstimateLoading] = useState(false);
+const [estimateError, setEstimateError] = useState("");
 
   const profit = useMemo(() => {
     const revenue = yieldKg * pricePerKg;
     const costs = waterCost + fertCost + laborCost;
     return revenue - costs;
   }, [yieldKg, pricePerKg, waterCost, fertCost, laborCost]);
+async function calculateEstimate() {
+  setEstimateLoading(true);
+  setEstimateError("");
 
+  try {
+    const result = await postCostingEstimate({
+      acres: 1,
+      expectedYieldKgPerAcre: yieldKg,
+      expectedPricePerKg: pricePerKg,
+      waterCostBdt: waterCost,
+      fertilizerCostBdt: fertCost,
+      laborCostBdt: laborCost,
+    });
+
+    setEstimate(result);
+  } catch {
+    setEstimateError("Unable to calculate estimate. Please try again.");
+  } finally {
+    setEstimateLoading(false);
+  }
+}
   const fields = [
     { label: t("costing.yield"), value: yieldKg, setter: setYieldKg },
     { label: t("costing.priceKg"), value: pricePerKg, setter: setPricePerKg },
@@ -127,14 +156,26 @@ export default function CostingPage() {
               {t("costing.estimated")}
             </p>
             <p className="display mt-1 text-4xl text-[var(--leaf-deep)]">
-              ৳{profit.toLocaleString()}
+              ৳{(estimate?.estimatedProfitBdt ?? profit).toLocaleString()}
             </p>
             <p className="mt-2 text-sm text-[var(--muted)]">
-              {t("costing.revenueCosts", {
-                rev: (yieldKg * pricePerKg).toLocaleString(),
-                costs: (waterCost + fertCost + laborCost).toLocaleString(),
-              })}
+             {t("costing.revenueCosts", {
+  rev: (estimate?.revenueBdt ?? yieldKg * pricePerKg).toLocaleString(),
+  costs: (estimate?.totalCostBdt ?? waterCost + fertCost + laborCost).toLocaleString(),
+})}
             </p>
+            <button
+  type="button"
+  onClick={calculateEstimate}
+  disabled={estimateLoading}
+  className="rounded-none bg-[var(--leaf-deep)] px-5 py-3 font-semibold text-white disabled:opacity-50"
+>
+  {estimateLoading ? "Calculating..." : "Calculate Estimate"}
+</button>
+
+{estimateError && (
+  <p className="text-sm text-[var(--danger)]">{estimateError}</p>
+)}
           </motion.div>
         </div>
       </section>
