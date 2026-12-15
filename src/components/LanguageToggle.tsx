@@ -30,9 +30,9 @@ export function LanguageToggle({ tone = "dark" }: { tone?: "dark" | "light" }) {
           key={code}
           type="button"
           onClick={() => pick(code)}
-          className={`px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-widest transition ${
-            locale === code ? active : "hover:opacity-80"
-          }`}
+          className={`px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-widest transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--vermilion)] ${
+  locale === code ? active : "hover:opacity-80"
+}`}
           aria-pressed={locale === code}
         >
           {t(`lang.${code}`)}
