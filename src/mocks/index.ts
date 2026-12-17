@@ -468,7 +468,7 @@ export function evaluateWhatIf(controls: WhatIfControls) {
   const waterCost = Math.round((wateringLiters / 100) * controls.waterPrice);
   const laborCost = Math.round(controls.laborHours * 80);
   const baseProfit = 4100 + controls.greensPriceChange * 40;
-  const expectedProfitBdt = baseProfit - waterCost - (rainy ? 0 : 112) + (rainy ? 180 : 0);
+  const expectedProfitBdt = baseProfit - waterCost - laborCost - (rainy ? 0 : 112) + (rainy ? 180 : 0);
   const diseaseRiskPct = Math.min(
     85,
     Math.round(28 + controls.rainProbability * 0.28 + (rainy ? 8 : 0)),

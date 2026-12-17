@@ -34,7 +34,10 @@ function NumberField({
         min={min}
         max={max}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => {
+          const parsed = Number(e.target.value);
+          onChange(Number.isFinite(parsed) ? parsed : 0);
+        }}
         className="w-full border border-[var(--ink)] bg-[var(--newsprint)] px-2.5 py-2 font-bold outline-none focus:border-[var(--leaf)]"
       />
     </label>
@@ -47,8 +50,10 @@ export function FieldEditor({ field, onChange, onDelete, canDelete }: Props) {
   function patch(partial: Partial<FieldPlot>) {
     const next = { ...field, ...partial };
     if (partial.moisturePct !== undefined) {
-      const history = [...field.moistureHistory.slice(1), partial.moisturePct];
-      next.moistureHistory = history;
+      next.moistureHistory =
+        field.moistureHistory.length > 0
+          ? [...field.moistureHistory.slice(0, -1), partial.moisturePct]
+          : [partial.moisturePct];
     }
     onChange(next);
   }

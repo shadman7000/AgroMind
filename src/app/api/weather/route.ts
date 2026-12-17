@@ -81,10 +81,10 @@ async function getLiveWeather(): Promise<WeatherDay[] | null> {
     const data: OpenMeteoResponse = await response.json();
 
     if (!data.daily.time || data.daily.time.length === 0) {
-  throw new Error("Open-Meteo returned an empty forecast");
-}
+      throw new Error("Open-Meteo returned an empty forecast");
+    }
 
-return data.daily.time.map((date, index) => {
+    return data.daily.time.map((date, index) => {
       const matchingIndexes = data.hourly.time.flatMap(
         (time, hourIndex) => (time.startsWith(date) ? [hourIndex] : []),
       );
@@ -131,36 +131,36 @@ return data.daily.time.map((date, index) => {
 }
 
 export async function GET() {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
+
   try {
-    const user = await requireUser();
-    if (user instanceof Response) return user;
+    let forecast: WeatherDay[] | null = null;
 
-   let forecast: WeatherDay[] | null = null;
-
-try {
-  forecast = await getCachedWeather();
-} catch (error) {
-  logApiFailure("Weather cache read", error);
-}
-
-if (!forecast) {
-  forecast = await getLiveWeather();
-
-  if (forecast) {
     try {
-      await saveWeatherCache(forecast);
+      forecast = await getCachedWeather();
     } catch (error) {
-      logApiFailure("Weather cache save", error);
+      logApiFailure("Weather cache read", error);
     }
-  }
-}
 
-return privateJson({
-  diseaseRisks,
-  monthlyOutlook,
-  weatherForecast: forecast ?? weatherForecast,
-  weatherStations,
-});
+    if (!forecast) {
+      forecast = await getLiveWeather();
+
+      if (forecast) {
+        try {
+          await saveWeatherCache(forecast);
+        } catch (error) {
+          logApiFailure("Weather cache save", error);
+        }
+      }
+    }
+
+    return privateJson({
+      diseaseRisks,
+      monthlyOutlook,
+      weatherForecast: forecast ?? weatherForecast,
+      weatherStations,
+    });
   } catch (error) {
     logApiFailure("GET /api/weather", error);
     return privateJson({ error: "Unable to fetch weather data" }, 500);

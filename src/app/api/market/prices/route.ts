@@ -11,14 +11,6 @@ export async function GET() {
   try {
     const sql = await getDatabase();
 
-    await sql`
-      CREATE TABLE IF NOT EXISTS market_prices (
-        crop TEXT PRIMARY KEY,
-        data JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `;
-
     for (const price of marketPrices) {
       await sql`
         INSERT INTO market_prices (crop, data)

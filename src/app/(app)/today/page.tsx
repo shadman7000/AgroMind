@@ -18,6 +18,8 @@ import { useLocale } from "@/i18n/LocaleProvider";
 import { getToday } from "@/lib/api";
 import { staggerContainer, staggerItem } from "@/lib/motion";
 import { useApiResource } from "@/lib/useApiResource";
+import { fields as defaultFields } from "@/mocks";
+import type { FieldPlot } from "@/mocks/types";
 
 const weatherDayKey = ["wx.today", "wx.tomorrow", "wx.dayAfter", "wx.wed"] as const;
 const weatherSummaryKey = [
@@ -118,6 +120,29 @@ export default function TodayPage() {
     weatherForecast,
     weatherStations,
   } = data;
+  const tOrFallback = (key: string, fallback: string) => {
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
+  const fieldName = (field: FieldPlot) => {
+    const def = defaultFields.find((d) => d.id === field.id);
+    return def && field.name !== def.name
+      ? field.name
+      : tOrFallback(`field.${field.id}.name`, field.name);
+  };
+  const fieldCrop = (field: FieldPlot) => {
+    const def = defaultFields.find((d) => d.id === field.id);
+    return def && field.crop !== def.crop
+      ? field.crop
+      : tOrFallback(`field.${field.id}.crop`, field.crop);
+  };
+  const fieldStatus = (field: FieldPlot) => {
+    const def = defaultFields.find((d) => d.id === field.id);
+    return def && field.statusNote !== def.statusNote
+      ? field.statusNote
+      : tOrFallback(`field.${field.id}.status`, field.statusNote);
+  };
+
   const todayWeather = weatherForecast[0];
   const driest = [...fields].sort((a, b) => a.moisturePct - b.moisturePct)[0];
   const topRiskIndex = diseaseRisks
@@ -127,7 +152,10 @@ export default function TodayPage() {
   const nearestStation = weatherStations[0];
   const highJobs = todayJobs.filter((j) => j.priority === "high").length;
   const planCost = todayPlan.actions.reduce((sum, a) => sum + a.costBdt, 0);
-  const firstJobTitle = t(`job.${todayJobs[0]?.id ?? "j1"}.title`);
+  const firstJob = todayJobs[0];
+  const firstJobTitle = firstJob
+    ? tOrFallback(`job.${firstJob.id}.title`, firstJob.title)
+    : "";
 
   return (
     <PageEnter>
@@ -216,18 +244,20 @@ export default function TodayPage() {
               seriesLabel={t("today.tempHistory")}
               sparkTone="straw"
             />
-            <GlanceCard
-              href="/field"
-              eyebrow={t("today.driest")}
-              title={t(`field.${driest.id}.name`)}
-              value={`${driest.moisturePct}%`}
-              note={`${t(`field.${driest.id}.status`)} · ${t("today.moistureTrend")}`}
-              tone={driest.moisturePct < 35 ? "warn" : "ok"}
-              icon={<DropMark />}
-              series={driest.moistureHistory}
-              seriesLabel={`${t(`field.${driest.id}.name`)}`}
-              sparkTone={driest.moisturePct < 35 ? "warn" : "leaf"}
-            />
+            {driest ? (
+              <GlanceCard
+                href="/field"
+                eyebrow={t("today.driest")}
+                title={fieldName(driest)}
+                value={`${driest.moisturePct}%`}
+                note={`${fieldStatus(driest)} · ${t("today.moistureTrend")}`}
+                tone={driest.moisturePct < 35 ? "warn" : "ok"}
+                icon={<DropMark />}
+                series={driest.moistureHistory}
+                seriesLabel={fieldName(driest)}
+                sparkTone={driest.moisturePct < 35 ? "warn" : "leaf"}
+              />
+            ) : null}
             <GlanceCard
               href="/weather"
               eyebrow={t("today.plantRisk")}
@@ -269,12 +299,12 @@ export default function TodayPage() {
                   key={field.id}
                   className="rounded-none border border-[rgba(22,21,20,0.12)] bg-[rgba(243,239,230,0.7)] p-4"
                 >
-                  <p className="font-bold text-[var(--ink)]">{t(`field.${field.id}.name`)}</p>
+                  <p className="font-bold text-[var(--ink)]">{fieldName(field)}</p>
                   <p className="mt-1 text-xs text-[var(--muted)]">
-                    {t(`field.${field.id}.crop`)}
+                    {fieldCrop(field)}
                   </p>
                   <p className="mt-3 text-sm font-semibold text-[var(--soil-deep)]">
-                    {t(`field.${field.id}.status`)}
+                    {fieldStatus(field)}
                   </p>
                   <div className="mt-3">
                     <SoilGauge
@@ -287,7 +317,7 @@ export default function TodayPage() {
                     <Sparkline
                       values={field.moistureHistory}
                       tone={field.moisturePct < 35 ? "warn" : "leaf"}
-                      label={t(`field.${field.id}.name`)}
+                      label={fieldName(field)}
                     />
                   </div>
                 </div>
@@ -311,9 +341,11 @@ export default function TodayPage() {
                   key={action.id}
                   className="rounded-none bg-[rgba(35,79,50,0.07)] px-4 py-3"
                 >
-                  <p className="font-bold text-[var(--ink)]">{t(`plan.${action.id}.title`)}</p>
+                  <p className="font-bold text-[var(--ink)]">
+                    {tOrFallback(`plan.${action.id}.title`, action.title)}
+                  </p>
                   <p className="mt-1 line-clamp-2 text-xs text-[var(--muted)]">
-                    {t(`plan.${action.id}.why`)}
+                    {tOrFallback(`plan.${action.id}.why`, action.why)}
                   </p>
                 </li>
               ))}

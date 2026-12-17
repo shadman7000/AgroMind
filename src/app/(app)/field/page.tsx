@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
@@ -9,6 +9,7 @@ import { FieldMap } from "@/components/FieldMap";
 import { SoilGauge } from "@/components/SoilGauge";
 import { DropMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { ApiError } from "@/lib/apiClient";
 import {
   createEmptyField,
   createField,
@@ -26,71 +27,81 @@ export default function FieldPage() {
   const plots = resource.data ?? [];
   const setPlots = resource.setData;
   const [selectedId, setSelectedId] = useState("field-b");
-  const [mutationError, setMutationError] = useState(false);
-  const initialLoadComplete = useRef(false);
+  const [mutationError, setMutationError] = useState<unknown | null>(null);
+  const [pendingSave, setPendingSave] = useState<FieldPlot | null>(null);
 
   useEffect(() => {
-    if (!resource.data) return;
-    if (!initialLoadComplete.current) {
-      initialLoadComplete.current = true;
-      return;
-    }
+    if (!pendingSave) return;
 
-    const currentPlots = resource.data;
+    const fieldToSave = pendingSave;
     const timeout = window.setTimeout(() => {
-      Promise.all(currentPlots.map((field) => saveField(field))).catch(() => {
-        setMutationError(true);
-      });
+      saveField(fieldToSave)
+        .then(() => {
+          setPendingSave((current) => (current === fieldToSave ? null : current));
+        })
+        .catch((error: unknown) => {
+          setMutationError(error);
+        });
     }, 400);
 
     return () => window.clearTimeout(timeout);
-  }, [resource.data]);
+  }, [pendingSave]);
 
   const focus = plots.find((f) => f.id === selectedId) ?? plots[0];
   const thirsty = focus ? focus.moisturePct < 35 : false;
   const canAdd = plots.length < 7;
   const canDelete = plots.length > 1;
+  const mutationErrorText =
+    mutationError instanceof ApiError &&
+    (mutationError.status === 400 || mutationError.status === 409)
+      ? mutationError.message
+      : t("field.apiError");
 
   function updateFocus(next: FieldPlot) {
+    setMutationError(null);
+    setPendingSave(next);
     setPlots(plots.map((field) => (field.id === next.id ? next : field)));
   }
 
   async function addField() {
     if (!canAdd) return;
     const created = createEmptyField(plots.length);
+    setPendingSave(null);
     try {
       await createField(created);
       setPlots([...plots, created]);
       setSelectedId(created.id);
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
+      setMutationError(null);
+    } catch (error) {
+      setMutationError(error);
     }
   }
 
   async function deleteField() {
     if (!focus || !canDelete) return;
     if (!window.confirm(t("field.deleteConfirm", { name: focus.name }))) return;
+    setPendingSave(null);
     try {
       await deleteFieldRequest(focus.id);
       const remaining = plots.filter((f) => f.id !== focus.id);
       setPlots(remaining);
       setSelectedId(remaining[0]?.id ?? "");
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
+      setMutationError(null);
+    } catch (error) {
+      setMutationError(error);
     }
   }
 
   async function resetDemo() {
     if (!window.confirm(t("field.resetConfirm"))) return;
+    setPendingSave(null);
     try {
       const fresh = await resetFields();
       setPlots(fresh);
       setSelectedId(fresh.find((f) => f.id === "field-b")?.id ?? fresh[0]?.id ?? "");
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
+      setMutationError(null);
+    } catch (error) {
+      setMutationError(error);
     }
   }
 
@@ -122,7 +133,7 @@ export default function FieldPage() {
           {mutationError ? (
             <div className="space-y-2">
               <p role="alert" className="text-sm text-[var(--danger)]">
-                {t("field.apiError")}
+                {mutationErrorText}
               </p>
               <button type="button" className="btn btn-secondary" onClick={resource.retry}>
                 {t("api.retry")}

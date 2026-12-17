@@ -1,3 +1,8 @@
+import {
+  diseaseRisks,
+  monthlyOutlook,
+  weatherStations,
+} from "@/mocks";
 import { getDatabase } from "@/lib/database";
 import type { WeatherDay } from "@/mocks/types";
 
@@ -30,8 +35,17 @@ export async function saveWeatherCache(
   const sql = await getDatabase();
 
   await sql`
-    INSERT INTO weather_snapshots (location, forecast, updated_at)
-    VALUES (${LOCATION}, ${JSON.stringify(forecast)}::jsonb, NOW())
+    INSERT INTO weather_snapshots (
+      location, forecast, stations, monthly_outlook, disease_risks, updated_at
+    )
+    VALUES (
+      ${LOCATION},
+      ${JSON.stringify(forecast)}::jsonb,
+      ${JSON.stringify(weatherStations)}::jsonb,
+      ${JSON.stringify(monthlyOutlook)}::jsonb,
+      ${JSON.stringify(diseaseRisks)}::jsonb,
+      NOW()
+    )
     ON CONFLICT (location)
     DO UPDATE SET
       forecast = EXCLUDED.forecast,
