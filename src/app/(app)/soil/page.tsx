@@ -1,11 +1,13 @@
 ﻿"use client";
 
+import { useState } from "react";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { getSoil } from "@/lib/api";
 import { useApiResource } from "@/lib/useApiResource";
 import { fields as defaultFields } from "@/mocks";
+import type { SoilReading } from "@/mocks/types";
 
 function Nutrient({
   name,
@@ -33,6 +35,7 @@ function Nutrient({
 export default function SoilPage() {
   const { t } = useLocale();
   const { data: soilHistory, loading, error, retry } = useApiResource(getSoil);
+  const [expandedFields, setExpandedFields] = useState<Record<string, boolean>>({});
 
   if (loading || error || !soilHistory) {
     return (
@@ -75,6 +78,18 @@ export default function SoilPage() {
     return translationOrFallback(`field.${fieldId}.name`, fieldName);
   };
 
+  const groupedByField: { latest: SoilReading; history: SoilReading[] }[] = [];
+  const groupIndex = new Map<string, number>();
+  for (const reading of soilHistory) {
+    const existingIdx = groupIndex.get(reading.fieldId);
+    if (existingIdx === undefined) {
+      groupIndex.set(reading.fieldId, groupedByField.length);
+      groupedByField.push({ latest: reading, history: [] });
+    } else {
+      groupedByField[existingIdx].history.push(reading);
+    }
+  }
+
   return (
     <PageEnter>
       <section className="space-y-8">
@@ -87,52 +102,93 @@ export default function SoilPage() {
         </div>
 
         <div className="grid gap-3 sm:gap-4">
-          {soilHistory.map((row) => (
-            <article key={row.id} className="panel space-y-3 p-3.5 sm:space-y-4 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="display text-2xl text-[var(--ink)]">
-                    {displayFieldName(row.fieldId, row.fieldName)}
-                  </h2>
-                  <p className="mt-1 text-sm text-[var(--muted)]">
-                    {t("soil.readingFrom", { date: row.date })}
-                  </p>
+          {groupedByField.map(({ latest: row, history }) => {
+            const expanded = Boolean(expandedFields[row.fieldId]);
+            return (
+              <article key={row.fieldId} className="panel space-y-3 p-3.5 sm:space-y-4 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="display text-2xl text-[var(--ink)]">
+                      {displayFieldName(row.fieldId, row.fieldName)}
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      {t("soil.readingFrom", { date: row.date })}
+                    </p>
+                  </div>
+                  {history.length > 0 ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary text-xs"
+                      onClick={() =>
+                        setExpandedFields((prev) => ({
+                          ...prev,
+                          [row.fieldId]: !prev[row.fieldId],
+                        }))
+                      }
+                    >
+                      {expanded
+                        ? t("soil.hidePastReadings")
+                        : t("soil.pastReadings", { n: history.length })}
+                    </button>
+                  ) : null}
                 </div>
-              </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <Nutrient
-                  name={t("common.nitrogen")}
-                  value={row.nitrogen}
-                  unit="ppm"
-                  hint={t("soil.hintN")}
-                />
-                <Nutrient
-                  name={t("common.phosphorus")}
-                  value={row.phosphorus}
-                  unit="ppm"
-                  hint={t("soil.hintP")}
-                />
-                <Nutrient
-                  name={t("common.potassium")}
-                  value={row.potassium}
-                  unit="ppm"
-                  hint={t("soil.hintK")}
-                />
-                <Nutrient
-                  name={t("soil.moisture")}
-                  value={row.moisturePct}
-                  unit="%"
-                  hint={t("soil.hintMoisture")}
-                />
-                <Nutrient name={t("common.ph")} value={row.ph} hint={t("soil.hintPh")} />
-              </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <Nutrient
+                    name={t("common.nitrogen")}
+                    value={row.nitrogen}
+                    unit="ppm"
+                    hint={t("soil.hintN")}
+                  />
+                  <Nutrient
+                    name={t("common.phosphorus")}
+                    value={row.phosphorus}
+                    unit="ppm"
+                    hint={t("soil.hintP")}
+                  />
+                  <Nutrient
+                    name={t("common.potassium")}
+                    value={row.potassium}
+                    unit="ppm"
+                    hint={t("soil.hintK")}
+                  />
+                  <Nutrient
+                    name={t("soil.moisture")}
+                    value={row.moisturePct}
+                    unit="%"
+                    hint={t("soil.hintMoisture")}
+                  />
+                  <Nutrient name={t("common.ph")} value={row.ph} hint={t("soil.hintPh")} />
+                </div>
 
-              <p className="text-sm leading-relaxed text-[var(--muted)]">
-                {translationOrFallback(`soil.${row.id}.note`, row.note)}
-              </p>
-            </article>
-          ))}
+                <p className="text-sm leading-relaxed text-[var(--muted)]">
+                  {translationOrFallback(`soil.${row.id}.note`, row.note)}
+                </p>
+
+                {expanded && history.length > 0 ? (
+                  <div className="space-y-2 border-t border-[rgba(22,21,20,0.12)] pt-3">
+                    {history.map((past) => (
+                      <div
+                        key={past.id}
+                        className="border border-[rgba(22,21,20,0.12)] bg-[var(--parchment)] px-3 py-2 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-[var(--ink)]">
+                          <span>{t("soil.readingFrom", { date: past.date })}</span>
+                          <span>
+                            N {past.nitrogen} · P {past.phosphorus} · K {past.potassium} ppm ·{" "}
+                            {past.moisturePct}% · pH {past.ph}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[var(--muted)]">
+                          {translationOrFallback(`soil.${past.id}.note`, past.note)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
         </div>
       </section>
     </PageEnter>
