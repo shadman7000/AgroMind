@@ -26,10 +26,20 @@ export type TodayData = {
 };
 
 export type WeatherData = {
+  location?: string;
+  latitude?: number;
+  longitude?: number;
   diseaseRisks: DiseaseRisk[];
   monthlyOutlook: MonthlyOutlook[];
   weatherForecast: WeatherDay[];
   weatherStations: WeatherStation[];
+};
+
+export type LocationSearchResult = {
+  name: string;
+  fullName: string;
+  latitude: number;
+  longitude: number;
 };
 
 export type FieldSoilData = {
@@ -39,10 +49,76 @@ export type FieldSoilData = {
   history: SoilReading[];
 };
 
+export type FarmSummary = Farm & {
+  plotCount: number;
+};
+
+export type FarmsResponse = {
+  activeFarmId: string;
+  farms: FarmSummary[];
+};
+
+export function getFarms() {
+  return apiRequest<FarmsResponse>("/api/farms", {
+    cache: "no-store",
+  });
+}
+
+export function createFarm(input: {
+  name: string;
+  location: string;
+  latitude: number;
+  longitude: number;
+  crop?: string;
+}) {
+  return apiRequest<{ farm: Farm; activeFarmId: string }>("/api/farms", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function activateFarm(id: string) {
+  return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ active: true }),
+  });
+}
+
+export function deleteFarm(id: string) {
+  return apiRequest<{ success: true; activeFarmId: string }>(
+    `/api/farms/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
 export function getFarm(id: string) {
   return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
     cache: "no-store",
   });
+}
+
+export function updateFarmLocation(
+  id: string,
+  input: { location: string; latitude: number; longitude: number },
+) {
+  return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function searchLocations(query: string) {
+  return apiRequest<{ results: LocationSearchResult[] }>(
+    `/api/locations/search?q=${encodeURIComponent(query)}`,
+    { cache: "no-store" },
+  );
+}
+
+export function reverseGeocodeLocation(latitude: number, longitude: number) {
+  return apiRequest<LocationSearchResult>(
+    `/api/locations/reverse?lat=${encodeURIComponent(String(latitude))}&lon=${encodeURIComponent(String(longitude))}`,
+    { cache: "no-store" },
+  );
 }
 
 export function getFarmFields(id: string) {

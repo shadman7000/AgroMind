@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { JobCard } from "@/components/JobCard";
 import { ApiPageState } from "@/components/ApiPageState";
@@ -16,6 +16,7 @@ import {
 } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { getToday } from "@/lib/api";
+import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import { staggerContainer, staggerItem } from "@/lib/motion";
 import { useApiResource } from "@/lib/useApiResource";
 import { fields as defaultFields } from "@/mocks";
@@ -97,6 +98,12 @@ export default function TodayPage() {
   const reduce = useReducedMotion();
   const { data, loading, error, retry } = useApiResource(getToday);
 
+  useEffect(() => {
+    const onLocationChange = () => retry();
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+  }, [retry]);
+
   if (loading || error || !data) {
     return (
       <ApiPageState
@@ -165,9 +172,14 @@ export default function TodayPage() {
           <div className="space-y-4 p-4 sm:space-y-5 sm:p-8">
             <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-2 sm:space-y-3">
-                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
-                  {t("today.briefing", { farm: farm.name })}
-                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
+                    {t("today.briefing", { farm: farm.name })}
+                  </p>
+                  <span className="border border-[var(--ink)] bg-[var(--parchment)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                    ⌖ {farm.location}
+                  </span>
+                </div>
                 <h1 className="display text-2xl text-[var(--ink)] sm:text-5xl">
                   {t("today.jobsHeadline", { count: todayJobs.length })}
                   <span className="text-[var(--muted)]">
@@ -206,7 +218,10 @@ export default function TodayPage() {
                 </p>
                 <p className="display mt-1 text-2xl text-[var(--ink)]">{nearestStation.tempC}°</p>
                 <p className="text-xs text-[var(--muted)]">
-                  {t(`station.${nearestStation.id}.name`)}
+                  {nearestStation.id === "st-savar" &&
+                  nearestStation.name !== "Savar Agro Station (demo)"
+                    ? nearestStation.name
+                    : t(`station.${nearestStation.id}.name`)}
                 </p>
               </div>
             </div>
@@ -357,8 +372,13 @@ export default function TodayPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-end justify-between gap-3">
-            <h2 className="display text-2xl text-[var(--ink)]">{t("today.jobList")}</h2>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="display text-2xl text-[var(--ink)]">{t("today.jobList")}</h2>
+              <p className="mt-1 font-[family-name:var(--font-mono)] text-xs text-[var(--muted)]">
+                ⌖ {farm.name} · {farm.location}
+              </p>
+            </div>
             <p className="text-sm text-[var(--muted)]">
               {t("today.tasksQueued", { count: todayJobs.length })}
             </p>

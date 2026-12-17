@@ -2,6 +2,7 @@ import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
 import { getDatabase } from "@/lib/database";
 import { parseFieldPlot } from "@/lib/farmValidation";
+import { DEFAULT_LOCATION, getFieldLocationKey } from "@/lib/locations";
 import {
   ensureUserSoilReadings,
   fieldPlotToSoilReading,
@@ -50,14 +51,30 @@ export async function GET() {
       }
       seenFieldIds.add(fieldId);
       const liveField = liveFields.get(fieldId);
-      readings.push(normalizeSoilReading(row, liveField?.name));
+      readings.push(
+        normalizeSoilReading(
+          row,
+          liveField?.name,
+          liveField
+            ? {
+                locationKey: getFieldLocationKey(liveField),
+                locationName: liveField.locationName ?? DEFAULT_LOCATION.name,
+              }
+            : undefined,
+        ),
+      );
     }
 
-    // Include newly created plots that don't yet have a soil_readings row.
     const missingReadings = [];
     for (const field of liveFields.values()) {
       if (!seenFieldIds.has(field.id)) {
-        missingReadings.push(fieldPlotToSoilReading(field));
+        missingReadings.push(
+          fieldPlotToSoilReading({
+            ...field,
+            locationKey: getFieldLocationKey(field),
+            locationName: field.locationName ?? DEFAULT_LOCATION.name,
+          }),
+        );
       }
     }
 

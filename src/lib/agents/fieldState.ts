@@ -1,15 +1,15 @@
 import {
   diseaseRisks,
-  farm as seedFarm,
-  fields as seedFields,
   marketPrices as seedMarketPrices,
-  weatherForecast,
+  weatherForecast as mockWeatherForecast,
   weatherStations,
 } from "@/mocks";
-import type { Farm, FieldPlot, MarketPrice } from "@/mocks/types";
+import type { MarketPrice } from "@/mocks/types";
 import type { getDatabase } from "@/lib/database";
-import { ensureUserFarm } from "@/lib/farms";
+import { getLocationFields, getUserFarm } from "@/lib/farms";
+import { resolveFarmCoordinates } from "@/lib/locations";
 import { ensureUserSoilReadings, normalizeSoilReading } from "@/lib/soil";
+import { getForecastForCoords } from "@/lib/weatherCache";
 import type { DecisionOutcome, FieldState, OutcomeRating } from "./types";
 
 type Database = Awaited<ReturnType<typeof getDatabase>>;
@@ -23,35 +23,9 @@ export async function buildFieldState(
   sql: Database,
   userId: string,
 ): Promise<FieldState> {
-  await ensureUserFarm(sql, userId);
-
-  const farmRows = await sql`
-    SELECT data FROM farms
-    WHERE user_id = ${userId}
-    ORDER BY id
-    LIMIT 1
-  `;
-  const farm = (farmRows[0]?.data as Farm | undefined) ?? seedFarm;
-
-  const existingFields = await sql`
-    SELECT id FROM fields WHERE user_id = ${userId} LIMIT 1
-  `;
-  if (existingFields.length === 0) {
-    await Promise.all(
-      seedFields.map((field) =>
-        sql`
-          INSERT INTO fields (id, user_id, data)
-          VALUES (${field.id}, ${userId}, ${JSON.stringify(field)}::jsonb)
-          ON CONFLICT (user_id, id) DO NOTHING
-        `,
-      ),
-    );
-  }
-
-  const fieldRows = await sql`
-    SELECT data FROM fields WHERE user_id = ${userId} ORDER BY id
-  `;
-  const fields = fieldRows.map((row) => row.data as FieldPlot);
+  const farm = await getUserFarm(sql, userId);
+  const coords = resolveFarmCoordinates(farm);
+  const fields = await getLocationFields(sql, userId, coords);
 
   await ensureUserSoilReadings(sql, userId);
   const soilRows = await sql`
@@ -94,11 +68,13 @@ export async function buildFieldState(
     createdAt: new Date(row.created_at as string | Date).toISOString(),
   }));
 
+  const liveForecast = await getForecastForCoords(coords).catch(() => null);
+
   return {
     farm,
     fields,
     soilReadings,
-    weatherForecast,
+    weatherForecast: liveForecast ?? mockWeatherForecast,
     weatherStations,
     diseaseRisks,
     marketPrices,

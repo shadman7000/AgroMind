@@ -62,6 +62,26 @@ seeded on first request if they do not have a farm record.
 - `404`: `{ "error": "Farm not found" }` when the farm is not owned by the user.
 - `503`: `{ "error": "Unable to load farm" }` on database failure.
 
+### `GET /api/farms` & `POST /api/farms` — Live - Neon Postgres (200 / 201)
+
+- `GET` (200): returns `{ "activeFarmId": string, "farms": (Farm & { plotCount: number })[] }`.
+- `POST` (201): creates a new farm `{ "name": string, "location": string, "latitude": number, "longitude": number, "crop"?: string }`, sets it active, seeds a starter plot for its location, and returns `{ "farm": Farm, "activeFarmId": string }`.
+
+### `PATCH /api/farms/[id]` & `DELETE /api/farms/[id]` — Live - Neon Postgres (200)
+
+- `PATCH` (200): updates `{ "active"?: boolean, "name"?: string, "crop"?: string, "location"?: string, "latitude"?: number, "longitude"?: number }`. Setting `active: true` switches the active farm across all screens.
+- `DELETE` (200): deletes a saved farm and returns `{ "success": true, "activeFarmId": string }` (`409` if only one farm remains).
+
+### `GET /api/locations/search?q=...` — Live - OpenStreetMap Nominatim (200)
+
+Protected proxy that searches OpenStreetMap Nominatim (up to 5 places) and
+returns `{ "results": [{ "name": string, "fullName": string, "latitude": number, "longitude": number }] }`.
+
+### `GET /api/locations/reverse?lat=...&lon=...` — Live - OpenStreetMap Nominatim (200)
+
+Protected proxy that reverse-geocodes coordinates into `{ "name": string, "fullName": string, "latitude": number, "longitude": number }`.
+Returns `400` for invalid coordinates.
+
 ### `GET /api/farms/[id]/fields` — Live - Neon Postgres
 
 Returns the authenticated user's `FieldPlot[]` for the requested farm. The farm

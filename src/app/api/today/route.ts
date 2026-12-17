@@ -1,8 +1,6 @@
 
 import {
   diseaseRisks,
-  farm as seedFarm,
-  fields as seedFields,
   marketPrices as seedMarketPrices,
   recentTempHistory,
   todayJobs,
@@ -13,9 +11,10 @@ import {
 import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
 import { getDatabase } from "@/lib/database";
-import { ensureUserFarm } from "@/lib/farms";
+import { getLocationFields, getUserFarm } from "@/lib/farms";
 import { parsePlanActions } from "@/lib/farmValidation";
-import { getCachedWeather } from "@/lib/weatherCache";
+import { resolveFarmCoordinates } from "@/lib/locations";
+import { getForecastForCoords } from "@/lib/weatherCache";
 
 const CURRENT_PLAN_ID = "current";
 
@@ -42,42 +41,9 @@ export async function GET() {
     const sql = await getDatabase();
     const today = getTodayDate();
 
-    let cachedWeather = null;
-    try {
-      cachedWeather = await getCachedWeather();
-    } catch (error) {
-      logApiFailure("Today weather cache read", error);
-    }
-
-    await ensureUserFarm(sql, user.userId);
-
-    const farmRows = await sql`
-      SELECT data FROM farms
-      WHERE user_id = ${user.userId}
-      ORDER BY id
-      LIMIT 1
-    `;
-
-    const existingFields = await sql`
-      SELECT id FROM fields WHERE user_id = ${user.userId} LIMIT 1
-    `;
-    if (existingFields.length === 0) {
-      await Promise.all(
-        seedFields.map((field) =>
-          sql`
-            INSERT INTO fields (id, user_id, data)
-            VALUES (${field.id}, ${user.userId}, ${JSON.stringify(field)}::jsonb)
-            ON CONFLICT (user_id, id) DO NOTHING
-          `,
-        ),
-      );
-    }
-
-    const fieldRows = await sql`
-      SELECT data FROM fields
-      WHERE user_id = ${user.userId}
-      ORDER BY id
-    `;
+    const activeFarm = await getUserFarm(sql, user.userId);
+    const coords = resolveFarmCoordinates(activeFarm);
+    const locationFields = await getLocationFields(sql, user.userId, coords);
 
     const existingPrices = await sql`
       SELECT crop FROM market_prices LIMIT 1
@@ -139,16 +105,39 @@ export async function GET() {
       return privateJson({ error: "Stored plan data is invalid" }, 500);
     }
 
+    let liveForecast = null;
+    try {
+      liveForecast = await getForecastForCoords(coords);
+    } catch (error) {
+      logApiFailure("Today weather read", error);
+    }
+
+    const activeForecast = liveForecast ?? weatherForecast;
+    const todayWx = activeForecast[0];
+    const stations = weatherStations.map((station, idx) =>
+      idx === 0 && todayWx
+        ? {
+            ...station,
+            name: `${coords.name} (Open-Meteo)`,
+            distanceKm: 0,
+            tempC: todayWx.tempC,
+            humidityPct: todayWx.humidityPct,
+            updatedLabel: "Live (Open-Meteo)",
+            note: `Live forecast node for ${coords.name}.`,
+          }
+        : station,
+    );
+
     return privateJson({
-      farm: farmRows[0]?.data ?? seedFarm,
-      fields: fieldRows.map((row) => row.data),
+      farm: activeFarm,
+      fields: locationFields,
       recentTempHistory,
       diseaseRisks,
       marketPrices: marketPriceRows.map((row) => row.data),
       todayJobs: jobRows.map((row) => row.data),
       todayPlan: { actions: savedActions },
-      weatherForecast: cachedWeather ?? weatherForecast,
-      weatherStations,
+      weatherForecast: activeForecast,
+      weatherStations: stations,
     });
   } catch (error) {
     logApiFailure("GET /api/today", error);

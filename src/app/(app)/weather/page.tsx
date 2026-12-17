@@ -1,10 +1,12 @@
 ﻿"use client";
 
+import { useEffect } from "react";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { LeafMark, WeatherMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { getWeather } from "@/lib/api";
+import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import { useApiResource } from "@/lib/useApiResource";
 
 const weatherDayKey = ["wx.today", "wx.tomorrow", "wx.dayAfter", "wx.wed"] as const;
@@ -20,6 +22,12 @@ const diseaseKeys = ["blight", "powdery", "root"] as const;
 export default function WeatherPage() {
   const { t } = useLocale();
   const { data, loading, error, retry } = useApiResource(getWeather);
+
+  useEffect(() => {
+    const onLocationChange = () => retry();
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+  }, [retry]);
 
   if (loading || error || !data) {
     return (
@@ -39,9 +47,16 @@ export default function WeatherPage() {
     <PageEnter>
       <section className="space-y-10">
         <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
-            {t("weather.eyebrow")}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
+              {t("weather.eyebrow")}
+            </p>
+            {data.location ? (
+              <span className="border border-[var(--ink)] bg-[var(--parchment)] px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                ⌖ {data.location}
+              </span>
+            ) : null}
+          </div>
           <h1 className="display text-3xl text-[var(--leaf-deep)] sm:text-4xl">{t("weather.title")}</h1>
           <p className="max-w-2xl text-[var(--muted)]">{t("weather.blurb")}</p>
         </div>
@@ -85,17 +100,31 @@ export default function WeatherPage() {
             <p className="text-xs font-semibold text-[var(--soil)]">{t("weather.stationsNote")}</p>
           </div>
           <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
-            {weatherStations.map((station) => (
+            {weatherStations.map((station) => {
+              const isCustomPrimary =
+                station.id === "st-savar" &&
+                station.name !== "Savar Agro Station (demo)";
+              const stationName = isCustomPrimary
+                ? station.name
+                : t(`station.${station.id}.name`);
+              const stationUpdated = isCustomPrimary
+                ? station.updatedLabel
+                : t(`station.${station.id}.updated`);
+              const stationNote = isCustomPrimary
+                ? station.note
+                : t(`station.${station.id}.note`);
+
+              return (
               <article key={station.id} className="panel space-y-2.5 p-3.5 sm:space-y-3 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold text-[var(--ink)]">
-                      {t(`station.${station.id}.name`)}
+                      {stationName}
                     </h3>
                     <p className="text-xs text-[var(--muted)]">
                       {t("weather.stationMeta", {
                         km: station.distanceKm,
-                        when: t(`station.${station.id}.updated`),
+                        when: stationUpdated,
                       })}
                     </p>
                   </div>
@@ -115,10 +144,11 @@ export default function WeatherPage() {
                   <span>{t("weather.rainToday", { v: station.rainfallMmToday })}</span>
                 </div>
                 <p className="text-sm text-[var(--muted)]">
-                  {t(`station.${station.id}.note`)}
+                  {stationNote}
                 </p>
               </article>
-            ))}
+              );
+            })}
           </div>
         </div>
 
