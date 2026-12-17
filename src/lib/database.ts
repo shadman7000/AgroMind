@@ -29,6 +29,13 @@ export async function getDatabase() {
           PRIMARY KEY (user_id, id)
         )
       `;
+      await sql`
+  CREATE TABLE IF NOT EXISTS weather_snapshots (
+    location TEXT PRIMARY KEY,
+    forecast JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )
+`;
     })();
   }
 
