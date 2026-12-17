@@ -77,3 +77,39 @@ export type GeneratedPlanResult = {
   model?: string;
   locale: AgentLocale;
 };
+
+export type DiseaseAnalysisMeta = {
+  summary: string;
+  source: "gemini" | "fallback";
+  model: string | null;
+  analyzedAt: string;
+  locale: AgentLocale;
+  cached?: boolean;
+  highRiskCount: number;
+};
+
+export type DiseaseAnalysisResult = {
+  risks: DiseaseRisk[];
+  meta: DiseaseAnalysisMeta;
+};
+
+export type WhatIfAiAction = {
+  title: string;
+  detail: string;
+  priority: "high" | "medium" | "low";
+};
+
+export type WhatIfAiAnalysis = {
+  headline: string;
+  summary: string;
+  opportunities: string[];
+  risks: string[];
+  recommendedActions: WhatIfAiAction[];
+  source: "gemini" | "fallback";
+  model: string | null;
+  locale: AgentLocale;
+  farmName: string;
+  farmLocation: string;
+  analyzedAt: string;
+  cached?: boolean;
+};

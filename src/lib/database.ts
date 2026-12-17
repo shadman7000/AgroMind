@@ -132,6 +132,30 @@ export async function getDatabase() {
       `;
 
       await sql`
+        CREATE TABLE IF NOT EXISTS disease_analyses (
+          user_id TEXT NOT NULL,
+          farm_id TEXT NOT NULL,
+          locale TEXT NOT NULL DEFAULT 'en',
+          fingerprint TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, farm_id, locale)
+        )
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS what_if_ai_analyses (
+          user_id TEXT NOT NULL,
+          farm_id TEXT NOT NULL,
+          locale TEXT NOT NULL DEFAULT 'en',
+          fingerprint TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, farm_id, locale, fingerprint)
+        )
+      `;
+
+      await sql`
         CREATE INDEX IF NOT EXISTS soil_readings_user_field_date_idx
         ON soil_readings (user_id, field_id, reading_date DESC)
       `;

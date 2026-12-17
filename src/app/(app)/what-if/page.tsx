@@ -1,25 +1,56 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { useLocale } from "@/i18n/LocaleProvider";
+import type { WhatIfAiAnalysis } from "@/lib/agents/types";
 import { softSpring } from "@/lib/motion";
-import { getWhatIf, postWhatIf, type WhatIfResult } from "@/lib/api";
+import {
+  analyzeWhatIf,
+  getFarms,
+  getWhatIf,
+  postWhatIf,
+  type WhatIfResult,
+} from "@/lib/api";
+import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import { useApiResource } from "@/lib/useApiResource";
 import type { WhatIfControls } from "@/mocks/types";
 
 export default function WhatIfPage() {
-  const { t } = useLocale();
-  const resource = useApiResource(getWhatIf);
+  const { t, locale } = useLocale();
+  const loadWhatIf = useCallback(async () => {
+    const [whatIf, farmsData] = await Promise.all([
+      getWhatIf(),
+      getFarms().catch(() => null),
+    ]);
+    const activeFarm =
+      farmsData?.farms.find((f) => f.id === farmsData.activeFarmId) ??
+      farmsData?.farms[0] ??
+      null;
+    return { ...whatIf, activeFarm };
+  }, []);
+  const resource = useApiResource(loadWhatIf);
+  const { retry } = resource;
+  const activeFarm = resource.data?.activeFarm ?? null;
   const [controlsOverride, setControlsOverride] = useState<WhatIfControls | null>(null);
   const [resultOverride, setResultOverride] = useState<WhatIfResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
   const [submitAttempt, setSubmitAttempt] = useState(0);
+  const [aiAnalysis, setAiAnalysis] = useState<WhatIfAiAnalysis | null>(null);
+  const [aiAnalyzedKey, setAiAnalyzedKey] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState(false);
   const controls = controlsOverride ?? resource.data?.controls;
   const result = resultOverride ?? resource.data?.result;
+
+  useEffect(() => {
+    const onLocationChange = () => retry();
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+  }, [retry]);
 
   useEffect(() => {
     if (!controlsOverride) return;
@@ -63,6 +94,27 @@ export default function WhatIfPage() {
     return translated === key ? fallback : translated;
   };
   const initialControls = resource.data.controls;
+  const currentScenarioKey = JSON.stringify({
+    controls,
+    locale,
+    farmId: activeFarm?.id ?? null,
+  });
+  const isAiStale = aiAnalyzedKey !== null && aiAnalyzedKey !== currentScenarioKey;
+
+  async function handleAnalyzeAi() {
+    if (!controls) return;
+    setAiLoading(true);
+    setAiError(false);
+    try {
+      const response = await analyzeWhatIf(controls, locale);
+      setAiAnalysis(response.analysis);
+      setAiAnalyzedKey(currentScenarioKey);
+    } catch {
+      setAiError(true);
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   const controlsMeta: {
     key: keyof WhatIfControls;
@@ -127,9 +179,16 @@ export default function WhatIfPage() {
     <PageEnter>
       <section className="space-y-8">
         <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
-            {t("whatif.eyebrow")}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
+              {t("whatif.eyebrow")}
+            </p>
+            {activeFarm ? (
+              <span className="border border-[var(--ink)] bg-[var(--parchment)] px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                ⌖ {activeFarm.name} · {activeFarm.location}
+              </span>
+            ) : null}
+          </div>
           <h1 className="display text-3xl text-[var(--leaf-deep)] sm:text-4xl">{t("whatif.title")}</h1>
           <p className="max-w-2xl text-[var(--muted)]">{t("whatif.blurb")}</p>
         </div>
@@ -189,6 +248,22 @@ export default function WhatIfPage() {
                   />
                 </label>
               ))}
+            </div>
+
+            <div className="border-t border-[rgba(22,21,20,0.12)] pt-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => void handleAnalyzeAi()}
+                disabled={aiLoading || submitting}
+                className="btn btn-primary w-full"
+              >
+                {aiLoading ? t("whatif.ai.analyzing") : t("whatif.ai.button")}
+              </button>
+              {aiError ? (
+                <p role="alert" className="text-xs font-semibold text-[var(--danger)]">
+                  {t("whatif.ai.error")}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -260,6 +335,95 @@ export default function WhatIfPage() {
                   </article>
                 ))}
               </div>
+
+              {aiAnalysis ? (
+                <div className="panel border-2 border-[var(--ink)] bg-[rgba(243,239,230,0.85)] space-y-4 p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--soil)]">
+                        {t("whatif.ai.title")}
+                      </p>
+                      <p className="font-[family-name:var(--font-mono)] text-xs text-[var(--muted)]">
+                        ⌖ {aiAnalysis.farmName} · {aiAnalysis.farmLocation}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="border border-[var(--ink)] bg-white px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                        {aiAnalysis.source === "gemini"
+                          ? t("weather.disease.sourceGemini")
+                          : t("weather.disease.sourceFallback")}
+                      </span>
+                      {aiAnalysis.cached ? (
+                        <span className="text-xs text-[var(--muted)]">
+                          {t("whatif.ai.cachedNote")}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {isAiStale ? (
+                    <p className="border border-[var(--warn)] bg-[rgba(200,62,43,0.08)] px-3 py-2 text-xs font-semibold text-[var(--warn)]">
+                      {t("whatif.ai.staleHint")}
+                    </p>
+                  ) : null}
+
+                  <div className="space-y-1.5">
+                    <h3 className="display text-xl text-[var(--leaf-deep)]">
+                      {aiAnalysis.headline}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[var(--ink)]">
+                      {aiAnalysis.summary}
+                    </p>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="border border-[rgba(22,21,20,0.14)] bg-white p-3 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-[var(--ok)]">
+                        {t("whatif.ai.opportunities")}
+                      </p>
+                      <ul className="space-y-1.5 text-sm text-[var(--ink)]">
+                        {aiAnalysis.opportunities.map((item) => (
+                          <li key={item}>• {item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="border border-[rgba(22,21,20,0.14)] bg-white p-3 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wide text-[var(--warn)]">
+                        {t("whatif.ai.risks")}
+                      </p>
+                      <ul className="space-y-1.5 text-sm text-[var(--ink)]">
+                        {aiAnalysis.risks.map((item) => (
+                          <li key={item}>• {item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[var(--soil)]">
+                      {t("whatif.ai.actions")}
+                    </p>
+                    <div className="space-y-2">
+                      {aiAnalysis.recommendedActions.map((act) => (
+                        <article
+                          key={act.title}
+                          className="border border-[rgba(22,21,20,0.14)] bg-white p-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-bold text-sm text-[var(--ink)]">{act.title}</p>
+                            <span className="border border-[rgba(22,21,20,0.2)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-bold uppercase">
+                              {act.priority}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                            {act.detail}
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </motion.div>
           </AnimatePresence>
         </div>

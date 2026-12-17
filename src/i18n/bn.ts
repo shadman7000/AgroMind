@@ -419,4 +419,28 @@ export const bn: Messages = {
   "farms.createButton": "নতুন খামার তৈরি ও সক্রিয় করুন",
   "farms.creating": "খামার তৈরি হচ্ছে…",
   "farms.error": "খামার আপডেট করা যায়নি। আবার চেষ্টা করুন।",
+
+  "weather.disease.analyzeBtn": "এআই দিয়ে বিশ্লেষণ করুন",
+  "weather.disease.analyzing": "ফসল ও আবহাওয়া বিশ্লেষণ হচ্ছে…",
+  "weather.disease.highBadge": "উচ্চ ঝুঁকি (≥৭০%)",
+  "weather.disease.affectedCrops": "ফসল",
+  "weather.disease.affectedPlots": "জমি",
+  "weather.disease.sourceGemini": "জেমিনি এআই",
+  "weather.disease.sourceFallback": "ফসল ও আবহাওয়া বিশ্লেষণ",
+  "weather.disease.cachedNote": "বর্তমান আবহাওয়া ও ফসলের সাথে মিলেছে (সংরক্ষিত)",
+  "weather.disease.error": "রোগের বিশ্লেষণ রিফ্রেশ করা যায়নি। আবার চেষ্টা করুন।",
+
+  "today.diseaseAlert.eyebrow": "উচ্চ রোগের সতর্কতা",
+  "today.diseaseAlert.title": "{farm}-এ ফসলের রোগের ঝুঁকি বেশি",
+  "today.diseaseAlert.cta": "রোগ সতর্কতা দেখুন",
+
+  "whatif.ai.button": "এআই দিয়ে বিশ্লেষণ করুন",
+  "whatif.ai.analyzing": "পরিস্থিতি বিশ্লেষণ হচ্ছে…",
+  "whatif.ai.title": "এআই পরিস্থিতি বিশ্লেষণ",
+  "whatif.ai.opportunities": "সুযোগ ও লাভ",
+  "whatif.ai.risks": "সতর্কতার ঝুঁকি",
+  "whatif.ai.actions": "আপনার জমির জন্য করণীয়",
+  "whatif.ai.staleHint": "মান বা ভাষা পরিবর্তিত হয়েছে — আপডেট করতে 'এআই দিয়ে বিশ্লেষণ করুন' চাপুন।",
+  "whatif.ai.cachedNote": "আগের হিসাবের সাথে মিলেছে (সংরক্ষিত)",
+  "whatif.ai.error": "এআই বিশ্লেষণ চালানো যায়নি। আবার চেষ্টা করুন।",
 };

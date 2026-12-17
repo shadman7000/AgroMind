@@ -1,5 +1,10 @@
 import { apiRequest } from "@/lib/apiClient";
 import type {
+  AgentLocale,
+  DiseaseAnalysisMeta,
+  WhatIfAiAnalysis,
+} from "@/lib/agents/types";
+import type {
   DiseaseRisk,
   Farm,
   FieldPlot,
@@ -18,6 +23,7 @@ export type TodayData = {
   fields: FieldPlot[];
   recentTempHistory: number[];
   diseaseRisks: DiseaseRisk[];
+  diseaseMeta?: DiseaseAnalysisMeta;
   marketPrices: MarketPrice[];
   todayJobs: TodayJob[];
   todayPlan: { actions: PlanAction[] };
@@ -30,6 +36,7 @@ export type WeatherData = {
   latitude?: number;
   longitude?: number;
   diseaseRisks: DiseaseRisk[];
+  diseaseMeta?: DiseaseAnalysisMeta;
   monthlyOutlook: MonthlyOutlook[];
   weatherForecast: WeatherDay[];
   weatherStations: WeatherStation[];
@@ -169,8 +176,11 @@ export type CostingEstimate = {
   };
 };
 
-export function getToday() {
-  return apiRequest<TodayData>("/api/today");
+export function getToday(locale: AgentLocale = "en") {
+  return apiRequest<TodayData>(
+    `/api/today?locale=${encodeURIComponent(locale)}`,
+    { cache: "no-store" },
+  );
 }
 
 export function getSoil() {
@@ -184,8 +194,21 @@ export function getFieldSoil(id: string) {
   );
 }
 
-export function getWeather() {
-  return apiRequest<WeatherData>("/api/weather");
+export function getWeather(locale: AgentLocale = "en") {
+  return apiRequest<WeatherData>(
+    `/api/weather?locale=${encodeURIComponent(locale)}`,
+    { cache: "no-store" },
+  );
+}
+
+export function analyzeWeatherDiseases(locale: AgentLocale) {
+  return apiRequest<{
+    diseaseRisks: DiseaseRisk[];
+    diseaseMeta: DiseaseAnalysisMeta;
+  }>("/api/weather/disease-analyze", {
+    method: "POST",
+    body: JSON.stringify({ locale }),
+  });
 }
 
 export function getCosting() {
@@ -199,6 +222,13 @@ export function postWhatIf(controls: WhatIfControls) {
   return apiRequest<WhatIfData>("/api/what-if", {
     method: "POST",
     body: JSON.stringify({ controls }),
+  });
+}
+
+export function analyzeWhatIf(controls: WhatIfControls, locale: AgentLocale) {
+  return apiRequest<{ analysis: WhatIfAiAnalysis }>("/api/what-if/analyze", {
+    method: "POST",
+    body: JSON.stringify({ controls, locale }),
   });
 }
 export function postCostingEstimate(input: CostingInput) {
