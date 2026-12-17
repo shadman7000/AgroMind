@@ -55,7 +55,7 @@ is reachable and `503` when `DATABASE_URL` is missing or the database is unavail
    when no session exists. The health check is
    `https://YOUR-DEPLOYMENT-DOMAIN/api/health`.
 
-The first authenticated request to `/api/fields` or `/api/plan` creates the `fields` and `plans` tables if needed. Data is scoped by Google's stable account subject. Soil readings are persisted in Neon Postgres through `/api/soil` and
+The first authenticated request to `/api/farms/[id]`, `/api/fields`, or `/api/plan` creates the `farms`, `fields`, and `plans` tables if needed. Farm and field data is scoped by Google's stable account subject. Soil readings are persisted in Neon Postgres through `/api/soil` and
 `/api/fields/[id]/soil`; each user receives idempotently seeded demo readings
 when they have no soil history. Weather and what-if are served by protected API
 stubs that currently return mock data. Market prices are stored in Neon Postgres

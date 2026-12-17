@@ -39,6 +39,19 @@ export type FieldSoilData = {
   history: SoilReading[];
 };
 
+export function getFarm(id: string) {
+  return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
+    cache: "no-store",
+  });
+}
+
+export function getFarmFields(id: string) {
+  return apiRequest<FieldPlot[]>(
+    `/api/farms/${encodeURIComponent(id)}/fields`,
+    { cache: "no-store" },
+  );
+}
+
 export type WhatIfResult = {
   rainy: boolean;
   wateringLiters: number;

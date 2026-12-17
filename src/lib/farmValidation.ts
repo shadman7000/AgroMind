@@ -81,6 +81,44 @@ export function parseFieldPlot(value: unknown): FieldPlot | null {
   };
 }
 
+export function getFieldPlotValidationError(value: unknown): string | null {
+  if (!isRecord(value)) return "Field data must be a JSON object.";
+  if (!isText(value.id, 100)) {
+    return "Field ID must be a non-empty string of at most 100 characters.";
+  }
+  if (!isText(value.name, 120)) {
+    return "Name must be a non-empty string of at most 120 characters.";
+  }
+  if (!isText(value.crop, 120)) {
+    return "Crop must be a non-empty string of at most 120 characters.";
+  }
+  if (!isNumber(value.areaAcres, 0.1)) {
+    return "Area must be a number greater than or equal to 0.1 acres.";
+  }
+  if (!isText(value.statusNote, 300)) {
+    return "Status note must be a non-empty string of at most 300 characters.";
+  }
+  if (!isNumber(value.moisturePct, 0, 100)) {
+    return "Moisture must be a number from 0 to 100.";
+  }
+  if (!isNumberArray(value.moistureHistory)) {
+    return "Moisture history must contain 1 to 90 values from 0 to 100.";
+  }
+  if (!isNumber(value.nitrogen)) return "Nitrogen must be a non-negative number.";
+  if (!isNumber(value.phosphorus)) return "Phosphorus must be a non-negative number.";
+  if (!isNumber(value.potassium)) return "Potassium must be a non-negative number.";
+  if (!isNumber(value.ph, 0, 14)) return "Soil pH must be a number from 0 to 14.";
+  if (
+    !Number.isInteger(value.row) ||
+    !isNumber(value.row, 1) ||
+    !Number.isInteger(value.col) ||
+    !isNumber(value.col, 1)
+  ) {
+    return "Field row and column must be positive integers.";
+  }
+  return null;
+}
+
 export function parsePlanActions(value: unknown): PlanAction[] | null {
   if (!Array.isArray(value) || value.length > 100) return null;
   const actions: PlanAction[] = [];

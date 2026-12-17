@@ -9,6 +9,7 @@ import { FieldMap } from "@/components/FieldMap";
 import { SoilGauge } from "@/components/SoilGauge";
 import { DropMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { ApiError } from "@/lib/apiClient";
 import {
   createEmptyField,
   createField,
@@ -26,7 +27,7 @@ export default function FieldPage() {
   const plots = resource.data ?? [];
   const setPlots = resource.setData;
   const [selectedId, setSelectedId] = useState("field-b");
-  const [mutationError, setMutationError] = useState(false);
+  const [mutationError, setMutationError] = useState<unknown | null>(null);
   const initialLoadComplete = useRef(false);
 
   useEffect(() => {
@@ -38,8 +39,8 @@ export default function FieldPage() {
 
     const currentPlots = resource.data;
     const timeout = window.setTimeout(() => {
-      Promise.all(currentPlots.map((field) => saveField(field))).catch(() => {
-        setMutationError(true);
+      Promise.all(currentPlots.map((field) => saveField(field))).catch((error: unknown) => {
+        setMutationError(error);
       });
     }, 400);
 
@@ -50,8 +51,14 @@ export default function FieldPage() {
   const thirsty = focus ? focus.moisturePct < 35 : false;
   const canAdd = plots.length < 7;
   const canDelete = plots.length > 1;
+  const mutationErrorText =
+    mutationError instanceof ApiError &&
+    (mutationError.status === 400 || mutationError.status === 409)
+      ? mutationError.message
+      : t("field.apiError");
 
   function updateFocus(next: FieldPlot) {
+    setMutationError(null);
     setPlots(plots.map((field) => (field.id === next.id ? next : field)));
   }
 
@@ -62,9 +69,9 @@ export default function FieldPage() {
       await createField(created);
       setPlots([...plots, created]);
       setSelectedId(created.id);
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
+      setMutationError(null);
+    } catch (error) {
+      setMutationError(error);
     }
   }
 
@@ -76,9 +83,9 @@ export default function FieldPage() {
       const remaining = plots.filter((f) => f.id !== focus.id);
       setPlots(remaining);
       setSelectedId(remaining[0]?.id ?? "");
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
+      setMutationError(null);
+    } catch (error) {
+      setMutationError(error);
     }
   }
 
@@ -88,9 +95,9 @@ export default function FieldPage() {
       const fresh = await resetFields();
       setPlots(fresh);
       setSelectedId(fresh.find((f) => f.id === "field-b")?.id ?? fresh[0]?.id ?? "");
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
+      setMutationError(null);
+    } catch (error) {
+      setMutationError(error);
     }
   }
 
@@ -122,7 +129,7 @@ export default function FieldPage() {
           {mutationError ? (
             <div className="space-y-2">
               <p role="alert" className="text-sm text-[var(--danger)]">
-                {t("field.apiError")}
+                {mutationErrorText}
               </p>
               <button type="button" className="btn btn-secondary" onClick={resource.retry}>
                 {t("api.retry")}
