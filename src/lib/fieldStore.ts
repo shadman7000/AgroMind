@@ -13,9 +13,10 @@ export function createField(field: FieldPlot) {
 }
 
 export function saveField(field: FieldPlot) {
-  return apiRequest<FieldPlot>(`/api/fields/${encodeURIComponent(field.id)}`, {
-    method: "PUT",
-    body: JSON.stringify(field),
+  const { id, ...updates } = field;
+  return apiRequest<FieldPlot>(`/api/fields/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(updates),
   });
 }
 

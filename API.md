@@ -40,6 +40,40 @@ Returns the authenticated account. No request body.
 
 `name`, `email`, and `image` may be `null`.
 
+### `GET /api/farms/[id]` — Live - Neon Postgres
+
+Returns the requested farm for the authenticated user. A user's demo farm is
+seeded on first request if they do not have a farm record.
+
+```json
+{
+  "id": "farm-demo-1",
+  "name": "Shondha Fields",
+  "location": "Savar, Dhaka",
+  "crop": "Boro rice + leafy greens",
+  "greeting": "Good morning — the field looks thirsty in plot B."
+}
+```
+
+- `200`: Farm JSON.
+- `400`: `{ "error": "Invalid farm ID" }` when the ID is empty or longer than
+  100 characters.
+- `401`: `{ "error": "Unauthorized" }`.
+- `404`: `{ "error": "Farm not found" }` when the farm is not owned by the user.
+- `503`: `{ "error": "Unable to load farm" }` on database failure.
+
+### `GET /api/farms/[id]/fields` — Live - Neon Postgres
+
+Returns the authenticated user's `FieldPlot[]` for the requested farm. The farm
+is seeded if needed, and demo fields are seeded if the user has no fields.
+
+- `200`: `FieldPlot[]` (see the shape below).
+- `400`: `{ "error": "Invalid farm ID" }` when the ID is empty or longer than
+  100 characters.
+- `401`: `{ "error": "Unauthorized" }`.
+- `404`: `{ "error": "Farm not found" }` when the farm is not owned by the user.
+- `503`: `{ "error": "Unable to load farm fields" }` on database failure.
+
 ### `GET /api/fields` — Live - Neon (200; database failure returns 503)
 
 Returns the signed-in user's fields as a JSON array of `FieldPlot`.
@@ -62,8 +96,15 @@ and database failures return `503`.
 - `GET` (200): returns one `FieldPlot`.
 - `PUT` (200): request body is a complete `FieldPlot` whose `id` matches the path;
   returns the updated field.
+- `PATCH` (200): accepts a partial `FieldPlot` without `id`, merges it with the
+  current field, validates the complete result, and returns the updated field.
+  The ID cannot be changed.
 - `DELETE` (200): returns `{ "success": true }`. At least one field must remain.
-- Invalid update data returns `400`. Missing or non-owned IDs return `404` with
+- `PATCH` returns `400` for an invalid path ID, malformed/non-object JSON,
+  unsupported keys, attempted ID changes, or invalid field values. It returns
+  `404` with `{ "error": "Field not found" }` for missing or non-owned fields,
+  and `503` with `{ "error": "Unable to update field" }` on database failure.
+- `PUT` invalid data returns `400`. Missing or non-owned IDs return `404` with
   `{ "error": "Field not found" }`; attempting to delete the final field returns
   `409`. Database failures return `503`.
 
