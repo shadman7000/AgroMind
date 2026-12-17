@@ -3,6 +3,10 @@ import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
 import { getDatabase } from "@/lib/database";
 import { parseFieldPlot } from "@/lib/farmValidation";
+import {
+  ensureUserSoilReadings,
+  upsertFieldSoilSnapshot,
+} from "@/lib/soil";
 
 export async function GET() {
   const user = await requireUser();
@@ -68,6 +72,7 @@ export async function POST(request: Request) {
     if (inserted.length === 0) {
       return privateJson({ error: "Field already exists" }, 409);
     }
+    await upsertFieldSoilSnapshot(sql, user.userId, field);
     return privateJson(field, 201);
   } catch (error) {
     logApiFailure("POST /api/fields", error);
@@ -79,6 +84,7 @@ export async function PUT(request: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
 
+  let isReset = false;
   let fields;
   try {
     const body: unknown = await request.json();
@@ -88,6 +94,7 @@ export async function PUT(request: Request) {
       "reset" in body &&
       body.reset === true
     ) {
+      isReset = true;
       fields = seedFields;
     } else if (
       typeof body === "object" &&
@@ -124,6 +131,14 @@ export async function PUT(request: Request) {
           `,
       ),
     ]);
+    if (isReset) {
+      await sql`DELETE FROM soil_readings WHERE user_id = ${user.userId}`;
+      await ensureUserSoilReadings(sql, user.userId);
+    } else {
+      await Promise.all(
+        fields.map((field) => upsertFieldSoilSnapshot(sql, user.userId, field)),
+      );
+    }
     return privateJson(fields);
   } catch (error) {
     logApiFailure("PUT /api/fields", error);

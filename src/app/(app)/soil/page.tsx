@@ -5,6 +5,7 @@ import { PageEnter } from "@/components/PageEnter";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { getSoil } from "@/lib/api";
 import { useApiResource } from "@/lib/useApiResource";
+import { fields as defaultFields } from "@/mocks";
 
 function Nutrient({
   name,
@@ -66,6 +67,14 @@ export default function SoilPage() {
     return translated === key ? fallback : translated;
   };
 
+  const displayFieldName = (fieldId: string, fieldName: string) => {
+    const defaultField = defaultFields.find((d) => d.id === fieldId);
+    if (defaultField && fieldName !== defaultField.name) {
+      return fieldName;
+    }
+    return translationOrFallback(`field.${fieldId}.name`, fieldName);
+  };
+
   return (
     <PageEnter>
       <section className="space-y-8">
@@ -83,7 +92,7 @@ export default function SoilPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="display text-2xl text-[var(--ink)]">
-                    {translationOrFallback(`field.${row.fieldId}.name`, row.fieldName)}
+                    {displayFieldName(row.fieldId, row.fieldName)}
                   </h2>
                   <p className="mt-1 text-sm text-[var(--muted)]">
                     {t("soil.readingFrom", { date: row.date })}

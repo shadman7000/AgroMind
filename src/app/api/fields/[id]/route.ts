@@ -5,6 +5,7 @@ import {
   getFieldPlotValidationError,
   parseFieldPlot,
 } from "@/lib/farmValidation";
+import { upsertFieldSoilSnapshot } from "@/lib/soil";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -66,6 +67,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if (rows.length === 0) {
       return privateJson({ error: "Field not found" }, 404);
     }
+    await upsertFieldSoilSnapshot(sql, user.userId, field);
     return privateJson(field);
   } catch (error) {
     logApiFailure("PUT /api/fields/[id]", error);
@@ -155,6 +157,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (updated.length === 0) {
       return privateJson({ error: "Field not found" }, 404);
     }
+    await upsertFieldSoilSnapshot(sql, user.userId, field);
     return privateJson(field);
   } catch (error) {
     logApiFailure("PATCH /api/fields/[id]", error);
@@ -183,6 +186,10 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       RETURNING target.id
     `;
     if (rows.length > 0) {
+      await sql`
+        DELETE FROM soil_readings
+        WHERE user_id = ${user.userId} AND field_id = ${id}
+      `;
       return privateJson({ success: true });
     }
 

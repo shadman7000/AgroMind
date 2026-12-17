@@ -1,5 +1,5 @@
 import { soilHistory } from "@/mocks";
-import type { SoilReading } from "@/mocks/types";
+import type { FieldPlot, SoilReading } from "@/mocks/types";
 import type { getDatabase } from "@/lib/database";
 
 type Database = Awaited<ReturnType<typeof getDatabase>>;
@@ -86,6 +86,68 @@ export function normalizeSoilReading(row: unknown, fieldName?: string): SoilRead
     ph: reading.ph,
     note: buildSoilNote(reading),
   };
+}
+
+export function getTodayDhakaDate() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  return `${year}-${month}-${day}`;
+}
+
+export function fieldPlotToSoilReading(field: FieldPlot): SoilReading {
+  return {
+    id: `live-${field.id}`,
+    fieldId: field.id,
+    fieldName: field.name,
+    date: getTodayDhakaDate(),
+    nitrogen: field.nitrogen,
+    phosphorus: field.phosphorus,
+    potassium: field.potassium,
+    moisturePct: field.moisturePct,
+    ph: field.ph,
+    note: buildSoilNote({
+      moisturePct: field.moisturePct,
+      ph: field.ph,
+      nitrogen: field.nitrogen,
+      phosphorus: field.phosphorus,
+      potassium: field.potassium,
+      note: field.statusNote,
+    }),
+  };
+}
+
+export async function upsertFieldSoilSnapshot(
+  sql: Database,
+  userId: string,
+  field: FieldPlot,
+) {
+  const reading = fieldPlotToSoilReading(field);
+  await sql`
+    INSERT INTO soil_readings (
+      id, user_id, field_id, reading_date, data, updated_at
+    )
+    VALUES (
+      ${reading.id},
+      ${userId},
+      ${reading.fieldId},
+      ${reading.date},
+      ${JSON.stringify(reading)}::jsonb,
+      NOW()
+    )
+    ON CONFLICT (user_id, id)
+    DO UPDATE SET
+      field_id = EXCLUDED.field_id,
+      reading_date = EXCLUDED.reading_date,
+      data = EXCLUDED.data,
+      updated_at = NOW()
+  `;
 }
 
 export async function ensureUserSoilReadings(sql: Database, userId: string) {
