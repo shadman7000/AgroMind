@@ -1,14 +1,23 @@
 import { GoogleGenAI } from "@google/genai";
 
 const DEFAULT_MODEL_CHAIN = [
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
   "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-  "gemini-2.0-flash-lite",
+  "gemini-3.1-flash-lite",
 ];
 const PER_MODEL_TIMEOUT_MS = 15_000;
+const MODEL_COOLDOWN_MS = 60_000;
 
 let lastSucceededModel: string | null = null;
+const retiredModels = new Set<string>();
+const modelCooldownUntil = new Map<string, number>();
+
+export function resetGeminiModelHealth() {
+  lastSucceededModel = null;
+  retiredModels.clear();
+  modelCooldownUntil.clear();
+}
 
 export function getGeminiModelChain(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
@@ -57,6 +66,31 @@ function isNonRetryableAuthError(message: string): boolean {
   );
 }
 
+function isNotFoundModelError(message: string): boolean {
+  return /NOT_FOUND|no longer available|\b404\b/i.test(message);
+}
+
+function isTransientCapacityError(message: string): boolean {
+  return /UNAVAILABLE|\b503\b|\b429\b|RESOURCE_EXHAUSTED|high demand|quota|timed out/i.test(
+    message,
+  );
+}
+
+function orderModelsForAttempt(models: string[]): string[] {
+  const active = models.filter((m) => !retiredModels.has(m));
+  const now = Date.now();
+  const ready: string[] = [];
+  const cooling: string[] = [];
+  for (const model of active) {
+    if ((modelCooldownUntil.get(model) ?? 0) <= now) {
+      ready.push(model);
+    } else {
+      cooling.push(model);
+    }
+  }
+  return [...ready, ...cooling];
+}
+
 async function generateWithFallback<T>(
   kind: "JSON" | "text",
   prompt: string,
@@ -67,7 +101,7 @@ async function generateWithFallback<T>(
   if (!apiKey) return null;
 
   const ai = new GoogleGenAI({ apiKey });
-  const models = getGeminiModelChain();
+  const models = orderModelsForAttempt(getGeminiModelChain());
 
   for (const model of models) {
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -95,6 +129,7 @@ async function generateWithFallback<T>(
       const parsed = parse(rawText);
       if (parsed !== null) {
         lastSucceededModel = model;
+        modelCooldownUntil.delete(model);
         return parsed;
       }
     } catch (error) {
@@ -102,6 +137,11 @@ async function generateWithFallback<T>(
       console.warn(`[geminiClient] ${kind} call failed (${model}): ${msg}`);
       if (isNonRetryableAuthError(msg)) {
         break;
+      }
+      if (isNotFoundModelError(msg)) {
+        retiredModels.add(model);
+      } else if (isTransientCapacityError(msg)) {
+        modelCooldownUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
       }
     } finally {
       if (timeoutId) clearTimeout(timeoutId);

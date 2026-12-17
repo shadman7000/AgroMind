@@ -15,6 +15,7 @@ import {
   callGeminiText,
   getGeminiModelChain,
   getGeminiModelName,
+  resetGeminiModelHealth,
 } from "@/lib/agents/geminiClient";
 
 describe("geminiClient multi-model fallback", () => {
@@ -22,6 +23,7 @@ describe("geminiClient multi-model fallback", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetGeminiModelHealth();
     process.env = { ...originalEnv, GEMINI_API_KEY: "test-key" };
     delete process.env.GEMINI_MODEL;
     delete process.env.GEMINI_FALLBACK_MODELS;
@@ -33,22 +35,22 @@ describe("geminiClient multi-model fallback", () => {
 
   it("builds default and custom model chains without duplicates", () => {
     expect(getGeminiModelChain()).toEqual([
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite",
       "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-2.0-flash",
-      "gemini-2.0-flash-lite",
+      "gemini-3.1-flash-lite",
     ]);
 
     process.env.GEMINI_MODEL = "gemini-2.5-pro";
     process.env.GEMINI_FALLBACK_MODELS =
-      "gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash-lite";
+      "gemini-3.8-flash, gemini-2.5-pro, gemini-3.1-flash-lite";
 
     expect(getGeminiModelChain()).toEqual([
       "gemini-2.5-pro",
+      "gemini-3.8-flash",
+      "gemini-3.1-flash-lite",
+      "gemini-3.5-flash-lite",
       "gemini-2.5-flash",
-      "gemini-2.0-flash-lite",
-      "gemini-2.5-flash-lite",
-      "gemini-2.0-flash",
     ]);
   });
 
@@ -62,9 +64,30 @@ describe("geminiClient multi-model fallback", () => {
     const res = await callGeminiJson<{ ok: boolean }>("test prompt");
     expect(res).toEqual({ ok: true });
     expect(generateContentMock).toHaveBeenCalledTimes(2);
-    expect(generateContentMock.mock.calls[0][0].model).toBe("gemini-2.5-flash");
-    expect(generateContentMock.mock.calls[1][0].model).toBe("gemini-2.5-flash-lite");
-    expect(getGeminiModelName()).toBe("gemini-2.5-flash-lite");
+    expect(generateContentMock.mock.calls[0][0].model).toBe("gemini-3.8-flash");
+    expect(generateContentMock.mock.calls[1][0].model).toBe("gemini-3.5-flash-lite");
+    expect(getGeminiModelName()).toBe("gemini-3.5-flash-lite");
+
+    warnSpy.mockRestore();
+  });
+
+  it("skips retired 404 models on subsequent requests", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    generateContentMock
+      .mockRejectedValueOnce(new Error("404 NOT_FOUND: model no longer available"))
+      .mockResolvedValueOnce({ text: "first reply" })
+      .mockResolvedValueOnce({ text: "second reply" });
+
+    const first = await callGeminiText("hello");
+    const second = await callGeminiText("hello again");
+
+    expect(first).toBe("first reply");
+    expect(second).toBe("second reply");
+    expect(generateContentMock).toHaveBeenCalledTimes(3);
+    expect(generateContentMock.mock.calls[0][0].model).toBe("gemini-3.8-flash");
+    expect(generateContentMock.mock.calls[1][0].model).toBe("gemini-3.5-flash-lite");
+    expect(generateContentMock.mock.calls[2][0].model).toBe("gemini-3.5-flash-lite");
 
     warnSpy.mockRestore();
   });
