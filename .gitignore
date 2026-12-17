@@ -51,5 +51,6 @@ AGENTS.md
 .cursor/
 docs/*
 !docs/DEMO_SCRIPT.md
+!docs/DATABASE_SCHEMA.md
 
 .vscode/
