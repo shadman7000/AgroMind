@@ -87,3 +87,9 @@ See [API.md](API.md) for endpoint contracts.
 ## Walkthrough
 
 See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## Testing & CI
+
+- **Unit & API tests (Vitest)**: `npm test` (or `npm run test:watch`)
+- **E2E smoke tests (Playwright)**: build first with `npm run build`, then run `npm run test:e2e`
+- **CI**: [.github/workflows/ci.yml](.github/workflows/ci.yml) runs TypeScript (`tsc --noEmit`), ESLint (`npm run lint`), Vitest (`npm test`), production build (`npm run build`), and Playwright smoke tests on every push to `main` and every pull request.
