@@ -33,6 +33,17 @@ export async function getDatabase() {
       `;
 
       await sql`
+        CREATE TABLE IF NOT EXISTS weather_snapshots (
+          location TEXT PRIMARY KEY,
+          forecast JSONB NOT NULL,
+          stations JSONB NOT NULL,
+          monthly_outlook JSONB NOT NULL,
+          disease_risks JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+
+      await sql`
         CREATE TABLE IF NOT EXISTS jobs (
           id TEXT NOT NULL,
           user_id TEXT NOT NULL,

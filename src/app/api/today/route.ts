@@ -15,6 +15,7 @@ import { requireUser } from "@/lib/authGuard";
 import { getDatabase } from "@/lib/database";
 import { ensureUserFarm } from "@/lib/farms";
 import { parsePlanActions } from "@/lib/farmValidation";
+import { getCachedWeather } from "@/lib/weatherCache";
 
 const CURRENT_PLAN_ID = "current";
 
@@ -40,6 +41,13 @@ export async function GET() {
   try {
     const sql = await getDatabase();
     const today = getTodayDate();
+
+    let cachedWeather = null;
+    try {
+      cachedWeather = await getCachedWeather();
+    } catch (error) {
+      logApiFailure("Today weather cache read", error);
+    }
 
     await ensureUserFarm(sql, user.userId);
 
@@ -139,7 +147,7 @@ export async function GET() {
       marketPrices: marketPriceRows.map((row) => row.data),
       todayJobs: jobRows.map((row) => row.data),
       todayPlan: { actions: savedActions },
-      weatherForecast,
+      weatherForecast: cachedWeather ?? weatherForecast,
       weatherStations,
     });
   } catch (error) {
