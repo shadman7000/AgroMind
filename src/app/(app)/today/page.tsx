@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { JobCard } from "@/components/JobCard";
 import { ApiPageState } from "@/components/ApiPageState";
@@ -29,7 +29,6 @@ const weatherSummaryKey = [
   "wx.dayAfter.summary",
   "wx.wed.summary",
 ] as const;
-const diseaseKey = ["blight", "powdery", "root"] as const;
 const cropKey: Record<string, string> = {
   "Boro rice": "crop.boro",
   "Leafy greens": "crop.greens",
@@ -94,9 +93,10 @@ function GlanceCard({
 }
 
 export default function TodayPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const reduce = useReducedMotion();
-  const { data, loading, error, retry } = useApiResource(getToday);
+  const loadToday = useCallback(() => getToday(locale), [locale]);
+  const { data, loading, error, retry } = useApiResource(loadToday);
 
   useEffect(() => {
     const onLocationChange = () => retry();
@@ -152,9 +152,10 @@ export default function TodayPage() {
 
   const todayWeather = weatherForecast[0];
   const driest = [...fields].sort((a, b) => a.moisturePct - b.moisturePct)[0];
-  const topRiskIndex = diseaseRisks
-    .map((risk, index) => ({ risk, index }))
-    .sort((a, b) => b.risk.probabilityPct - a.risk.probabilityPct)[0];
+  const highRisks = diseaseRisks.filter((risk) => risk.probabilityPct >= 70);
+  const topRisk = [...diseaseRisks].sort(
+    (a, b) => b.probabilityPct - a.probabilityPct,
+  )[0];
   const greens = marketPrices.find((m) => m.crop === "Leafy greens") ?? marketPrices[0];
   const nearestStation = weatherStations[0];
   const highJobs = todayJobs.filter((j) => j.priority === "high").length;
@@ -228,6 +229,54 @@ export default function TodayPage() {
           </div>
         </div>
 
+        {highRisks.length > 0 ? (
+          <div
+            role="alert"
+            className="panel border-2 border-[var(--warn)] bg-[rgba(200,62,43,0.08)] p-4 sm:p-6"
+          >
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="bg-[var(--warn)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-bold uppercase tracking-wider text-white">
+                    {t("today.diseaseAlert.eyebrow")}
+                  </span>
+                  <span className="font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--warn)]">
+                    ⌖ {farm.name} · {farm.location}
+                  </span>
+                </div>
+                <h2 className="display text-xl text-[var(--ink)] sm:text-2xl">
+                  {t("today.diseaseAlert.title", { farm: farm.name })}
+                </h2>
+                <div className="space-y-1.5">
+                  {highRisks.map((risk) => (
+                    <div key={risk.name} className="text-sm leading-relaxed text-[var(--ink)]">
+                      <span className="font-bold text-[var(--warn)]">
+                        {risk.name} ({risk.probabilityPct}%)
+                      </span>
+                      {risk.affectedCrops?.length ? (
+                        <span className="ml-2 font-[family-name:var(--font-mono)] text-xs text-[var(--muted)]">
+                          [{risk.affectedCrops.join(", ")}]
+                        </span>
+                      ) : null}
+                      {" — "}
+                      <span>{risk.plainTalk}</span>{" "}
+                      <span className="font-semibold text-[var(--leaf-deep)]">
+                        {risk.advice}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <Link
+                href="/weather#disease-watch"
+                className="btn btn-primary shrink-0 self-start lg:self-center"
+              >
+                {t("today.diseaseAlert.cta")}
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
         <div>
           <div className="mb-4 flex items-end justify-between gap-3">
             <h2 className="display text-2xl text-[var(--ink)]">{t("today.atAGlance")}</h2>
@@ -273,18 +322,20 @@ export default function TodayPage() {
                 sparkTone={driest.moisturePct < 35 ? "warn" : "leaf"}
               />
             ) : null}
-            <GlanceCard
-              href="/weather"
-              eyebrow={t("today.plantRisk")}
-              title={t(`disease.${diseaseKey[topRiskIndex.index]}.name`)}
-              value={`${topRiskIndex.risk.probabilityPct}%`}
-              note={t(`disease.${diseaseKey[topRiskIndex.index]}.talk`)}
-              tone="warn"
-              icon={<LeafMark />}
-              series={topRiskIndex.risk.probabilityHistory}
-              seriesLabel={t(`disease.${diseaseKey[topRiskIndex.index]}.name`)}
-              sparkTone="warn"
-            />
+            {topRisk ? (
+              <GlanceCard
+                href="/weather#disease-watch"
+                eyebrow={t("today.plantRisk")}
+                title={topRisk.name}
+                value={`${topRisk.probabilityPct}%`}
+                note={topRisk.plainTalk}
+                tone={topRisk.probabilityPct >= 70 ? "warn" : "ok"}
+                icon={<LeafMark />}
+                series={topRisk.probabilityHistory}
+                seriesLabel={topRisk.name}
+                sparkTone={topRisk.probabilityPct >= 70 ? "warn" : "leaf"}
+              />
+            ) : null}
             <GlanceCard
               href="/costing"
               eyebrow={t("today.market")}

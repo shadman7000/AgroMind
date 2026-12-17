@@ -21,7 +21,10 @@ function stripJsonFences(raw: string) {
     .trim();
 }
 
-export async function callGeminiJson<T>(prompt: string): Promise<T | null> {
+export async function callGeminiJson<T>(
+  prompt: string,
+  options?: { temperature?: number },
+): Promise<T | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
 
@@ -36,7 +39,7 @@ export async function callGeminiJson<T>(prompt: string): Promise<T | null> {
         contents: prompt,
         config: {
           responseMimeType: "application/json",
-          temperature: 0.3,
+          temperature: options?.temperature ?? 0.3,
         },
       }),
       new Promise<never>((_, reject) => {

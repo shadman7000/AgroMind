@@ -419,4 +419,28 @@ export const en: Messages = {
   "farms.createButton": "Create & switch to farm",
   "farms.creating": "Creating farm…",
   "farms.error": "Unable to update farms. Please try again.",
+
+  "weather.disease.analyzeBtn": "Analyze with AI",
+  "weather.disease.analyzing": "Analyzing crops & weather…",
+  "weather.disease.highBadge": "HIGH RISK (≥70%)",
+  "weather.disease.affectedCrops": "Crops",
+  "weather.disease.affectedPlots": "Plots",
+  "weather.disease.sourceGemini": "Gemini AI",
+  "weather.disease.sourceFallback": "Crop & weather model",
+  "weather.disease.cachedNote": "Matched current forecast & crops (cached)",
+  "weather.disease.error": "Could not refresh disease analysis. Please try again.",
+
+  "today.diseaseAlert.eyebrow": "High disease alert",
+  "today.diseaseAlert.title": "High crop disease pressure at {farm}",
+  "today.diseaseAlert.cta": "Inspect disease watch",
+
+  "whatif.ai.button": "Analyze with AI",
+  "whatif.ai.analyzing": "Analyzing scenario…",
+  "whatif.ai.title": "AI scenario breakdown",
+  "whatif.ai.opportunities": "Opportunities",
+  "whatif.ai.risks": "Risks to watch",
+  "whatif.ai.actions": "Tailored actions for your plots",
+  "whatif.ai.staleHint": "Sliders or language changed — click Analyze with AI to refresh.",
+  "whatif.ai.cachedNote": "Matched saved simulation (cached)",
+  "whatif.ai.error": "Could not run AI analysis. Please try again.",
 };

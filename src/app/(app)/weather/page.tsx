@@ -1,11 +1,11 @@
 ﻿"use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { LeafMark, WeatherMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { getWeather } from "@/lib/api";
+import { analyzeWeatherDiseases, getWeather } from "@/lib/api";
 import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import { useApiResource } from "@/lib/useApiResource";
 
@@ -17,17 +17,40 @@ const weatherSummaryKey = [
   "wx.wed.summary",
 ] as const;
 const monthKeys = ["november", "december", "january", "february"] as const;
-const diseaseKeys = ["blight", "powdery", "root"] as const;
 
 export default function WeatherPage() {
-  const { t } = useLocale();
-  const { data, loading, error, retry } = useApiResource(getWeather);
+  const { t, locale } = useLocale();
+  const loadWeather = useCallback(() => getWeather(locale), [locale]);
+  const { data, setData, loading, error, retry } = useApiResource(loadWeather);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState(false);
 
   useEffect(() => {
     const onLocationChange = () => retry();
     window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
     return () => window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
   }, [retry]);
+
+  async function handleAnalyzeDisease() {
+    setAnalyzing(true);
+    setAnalyzeError(false);
+    try {
+      const res = await analyzeWeatherDiseases(locale);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              diseaseRisks: res.diseaseRisks,
+              diseaseMeta: res.diseaseMeta,
+            }
+          : prev,
+      );
+    } catch {
+      setAnalyzeError(true);
+    } finally {
+      setAnalyzing(false);
+    }
+  }
 
   if (loading || error || !data) {
     return (
@@ -41,7 +64,13 @@ export default function WeatherPage() {
     );
   }
 
-  const { diseaseRisks, monthlyOutlook, weatherForecast, weatherStations } = data;
+  const {
+    diseaseRisks,
+    diseaseMeta,
+    monthlyOutlook,
+    weatherForecast,
+    weatherStations,
+  } = data;
 
   return (
     <PageEnter>
@@ -175,39 +204,100 @@ export default function WeatherPage() {
           </div>
         </div>
 
-        <div className="space-y-4">
-          <h2 className="display text-2xl text-[var(--ink)]">{t("weather.disease")}</h2>
+        <div id="disease-watch" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="display text-2xl text-[var(--ink)]">{t("weather.disease")}</h2>
+              {diseaseMeta ? (
+                <span className="border border-[var(--ink)] bg-[var(--parchment)] px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                  {diseaseMeta.source === "gemini"
+                    ? t("weather.disease.sourceGemini")
+                    : t("weather.disease.sourceFallback")}
+                </span>
+              ) : null}
+              {diseaseMeta?.cached ? (
+                <span className="text-xs text-[var(--muted)]">
+                  {t("weather.disease.cachedNote")}
+                </span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleAnalyzeDisease()}
+              disabled={analyzing}
+              className="btn btn-primary text-sm"
+            >
+              {analyzing ? t("weather.disease.analyzing") : t("weather.disease.analyzeBtn")}
+            </button>
+          </div>
+
+          {analyzeError ? (
+            <p role="alert" className="text-sm text-[var(--danger)]">
+              {t("weather.disease.error")}
+            </p>
+          ) : null}
+
+          {diseaseMeta?.summary ? (
+            <p className="panel bg-[rgba(243,239,230,0.75)] px-4 py-3 text-sm leading-relaxed text-[var(--ink)]">
+              {diseaseMeta.summary}
+            </p>
+          ) : null}
+
           <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
-            {diseaseRisks.map((risk, index) => (
-              <article key={risk.name} className="panel space-y-2.5 p-3.5 sm:space-y-3 sm:p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2">
-                    <LeafMark />
-                    <h3 className="font-bold text-[var(--ink)]">
-                      {t(`disease.${diseaseKeys[index]}.name`)}
-                    </h3>
+            {diseaseRisks.map((risk) => {
+              const isHigh = risk.probabilityPct >= 70;
+              return (
+                <article
+                  key={risk.name}
+                  className={`panel space-y-2.5 p-3.5 sm:space-y-3 sm:p-5 ${
+                    isHigh ? "border-2 border-[var(--warn)]" : ""
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2">
+                      <LeafMark />
+                      <div className="space-y-1">
+                        <h3 className="font-bold text-[var(--ink)]">{risk.name}</h3>
+                        {isHigh ? (
+                          <span className="inline-block bg-[var(--warn)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-bold uppercase tracking-wider text-white">
+                            {t("weather.disease.highBadge")}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <span className="rounded-none bg-[rgba(200,62,43,0.14)] px-2.5 py-1 text-xs font-bold text-[var(--warn)]">
+                      {risk.probabilityPct}%
+                    </span>
                   </div>
-                  <span className="rounded-none bg-[rgba(200,62,43,0.14)] px-2.5 py-1 text-xs font-bold text-[var(--warn)]">
-                    {risk.probabilityPct}%
-                  </span>
-                </div>
-                <div className="gauge-track" aria-hidden>
-                  <div
-                    className="gauge-fill"
-                    style={{
-                      width: `${risk.probabilityPct}%`,
-                      background: "linear-gradient(90deg, var(--straw), var(--warn))",
-                    }}
-                  />
-                </div>
-                <p className="text-sm text-[var(--muted)]">
-                  {t(`disease.${diseaseKeys[index]}.talk`)}
-                </p>
-                <p className="text-sm font-semibold text-[var(--leaf-deep)]">
-                  {t(`disease.${diseaseKeys[index]}.advice`)}
-                </p>
-              </article>
-            ))}
+                  <div className="gauge-track" aria-hidden>
+                    <div
+                      className="gauge-fill"
+                      style={{
+                        width: `${risk.probabilityPct}%`,
+                        background: "linear-gradient(90deg, var(--straw), var(--warn))",
+                      }}
+                    />
+                  </div>
+                  {(risk.affectedCrops && risk.affectedCrops.length > 0) ||
+                  (risk.affectedPlots && risk.affectedPlots.length > 0) ? (
+                    <div className="flex flex-wrap gap-1.5 font-[family-name:var(--font-mono)] text-[11px] text-[var(--soil-deep)]">
+                      {risk.affectedCrops?.length ? (
+                        <span className="border border-[rgba(22,21,20,0.16)] bg-[var(--parchment)] px-2 py-0.5">
+                          {t("weather.disease.affectedCrops")}: {risk.affectedCrops.join(", ")}
+                        </span>
+                      ) : null}
+                      {risk.affectedPlots?.length ? (
+                        <span className="border border-[rgba(22,21,20,0.16)] bg-[var(--parchment)] px-2 py-0.5">
+                          {t("weather.disease.affectedPlots")}: {risk.affectedPlots.join(", ")}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <p className="text-sm text-[var(--muted)]">{risk.plainTalk}</p>
+                  <p className="text-sm font-semibold text-[var(--leaf-deep)]">{risk.advice}</p>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>

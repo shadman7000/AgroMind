@@ -87,6 +87,9 @@ export interface DiseaseRisk {
   plainTalk: string;
   advice: string;
   probabilityHistory: number[];
+  severity?: "high" | "medium" | "low";
+  affectedCrops?: string[];
+  affectedPlots?: string[];
 }
 
 export interface WhatIfControls {

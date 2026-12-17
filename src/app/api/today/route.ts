@@ -1,6 +1,5 @@
 
 import {
-  diseaseRisks,
   marketPrices as seedMarketPrices,
   recentTempHistory,
   todayJobs,
@@ -14,6 +13,8 @@ import { getDatabase } from "@/lib/database";
 import { getLocationFields, getUserFarm } from "@/lib/farms";
 import { parsePlanActions } from "@/lib/farmValidation";
 import { resolveFarmCoordinates } from "@/lib/locations";
+import { getOrComputeDiseaseAnalysis } from "@/lib/agents/disease";
+import type { AgentLocale } from "@/lib/agents/types";
 import { getForecastForCoords } from "@/lib/weatherCache";
 
 const CURRENT_PLAN_ID = "current";
@@ -33,9 +34,14 @@ function getTodayDate() {
   return `${year}-${month}-${day}`;
 }
 
-export async function GET() {
+export async function GET(request?: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
+
+  const locale: AgentLocale =
+    request && new URL(request.url).searchParams.get("locale") === "bn"
+      ? "bn"
+      : "en";
 
   try {
     const sql = await getDatabase();
@@ -113,6 +119,14 @@ export async function GET() {
     }
 
     const activeForecast = liveForecast ?? weatherForecast;
+    const diseaseAnalysis = await getOrComputeDiseaseAnalysis(
+      sql,
+      user.userId,
+      activeFarm,
+      locationFields,
+      activeForecast,
+      locale,
+    );
     const todayWx = activeForecast[0];
     const stations = weatherStations.map((station, idx) =>
       idx === 0 && todayWx
@@ -132,7 +146,8 @@ export async function GET() {
       farm: activeFarm,
       fields: locationFields,
       recentTempHistory,
-      diseaseRisks,
+      diseaseRisks: diseaseAnalysis.risks,
+      diseaseMeta: diseaseAnalysis.meta,
       marketPrices: marketPriceRows.map((row) => row.data),
       todayJobs: jobRows.map((row) => row.data),
       todayPlan: { actions: savedActions },
