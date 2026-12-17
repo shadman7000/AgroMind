@@ -41,8 +41,27 @@ function isPlanStatus(value: unknown): value is PlanAction["status"] {
 
 export function parseFieldPlot(value: unknown): FieldPlot | null {
   if (!isRecord(value)) return null;
-  const { id, name, crop, areaAcres, statusNote, moisturePct, moistureHistory, nitrogen,
-    phosphorus, potassium, ph, row, col } = value;
+  const {
+    id,
+    name,
+    crop,
+    areaAcres,
+    statusNote,
+    moisturePct,
+    moistureHistory,
+    nitrogen,
+    phosphorus,
+    potassium,
+    ph,
+    row,
+    col,
+    locationKey,
+    locationName,
+    mapX,
+    mapY,
+    mapWidth,
+    mapHeight,
+  } = value;
 
   if (
     !isText(id, 100) ||
@@ -59,12 +78,18 @@ export function parseFieldPlot(value: unknown): FieldPlot | null {
     !Number.isInteger(row) ||
     !Number.isInteger(col) ||
     !isNumber(row, 1) ||
-    !isNumber(col, 1)
+    !isNumber(col, 1) ||
+    (locationKey !== undefined && !isText(locationKey, 100)) ||
+    (locationName !== undefined && !isText(locationName, 160)) ||
+    (mapX !== undefined && !isNumber(mapX, 0, 480)) ||
+    (mapY !== undefined && !isNumber(mapY, 0, 360)) ||
+    (mapWidth !== undefined && !isNumber(mapWidth, 48, 480)) ||
+    (mapHeight !== undefined && !isNumber(mapHeight, 40, 360))
   ) {
     return null;
   }
 
-  return {
+  const parsed: FieldPlot = {
     id,
     name,
     crop,
@@ -79,6 +104,13 @@ export function parseFieldPlot(value: unknown): FieldPlot | null {
     row,
     col,
   };
+  if (locationKey !== undefined) parsed.locationKey = locationKey;
+  if (locationName !== undefined) parsed.locationName = locationName;
+  if (mapX !== undefined) parsed.mapX = mapX;
+  if (mapY !== undefined) parsed.mapY = mapY;
+  if (mapWidth !== undefined) parsed.mapWidth = mapWidth;
+  if (mapHeight !== undefined) parsed.mapHeight = mapHeight;
+  return parsed;
 }
 
 export function getFieldPlotValidationError(value: unknown): string | null {
@@ -115,6 +147,24 @@ export function getFieldPlotValidationError(value: unknown): string | null {
     !isNumber(value.col, 1)
   ) {
     return "Field row and column must be positive integers.";
+  }
+  if (value.locationKey !== undefined && !isText(value.locationKey, 100)) {
+    return "Location key must be a non-empty string of at most 100 characters.";
+  }
+  if (value.locationName !== undefined && !isText(value.locationName, 160)) {
+    return "Location name must be a non-empty string of at most 160 characters.";
+  }
+  if (value.mapX !== undefined && !isNumber(value.mapX, 0, 480)) {
+    return "Map X must be between 0 and 480.";
+  }
+  if (value.mapY !== undefined && !isNumber(value.mapY, 0, 360)) {
+    return "Map Y must be between 0 and 360.";
+  }
+  if (value.mapWidth !== undefined && !isNumber(value.mapWidth, 48, 480)) {
+    return "Map width must be between 48 and 480.";
+  }
+  if (value.mapHeight !== undefined && !isNumber(value.mapHeight, 40, 360)) {
+    return "Map height must be between 40 and 360.";
   }
   return null;
 }

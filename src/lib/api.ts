@@ -26,10 +26,20 @@ export type TodayData = {
 };
 
 export type WeatherData = {
+  location?: string;
+  latitude?: number;
+  longitude?: number;
   diseaseRisks: DiseaseRisk[];
   monthlyOutlook: MonthlyOutlook[];
   weatherForecast: WeatherDay[];
   weatherStations: WeatherStation[];
+};
+
+export type LocationSearchResult = {
+  name: string;
+  fullName: string;
+  latitude: number;
+  longitude: number;
 };
 
 export type FieldSoilData = {
@@ -43,6 +53,30 @@ export function getFarm(id: string) {
   return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
     cache: "no-store",
   });
+}
+
+export function updateFarmLocation(
+  id: string,
+  input: { location: string; latitude: number; longitude: number },
+) {
+  return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function searchLocations(query: string) {
+  return apiRequest<{ results: LocationSearchResult[] }>(
+    `/api/locations/search?q=${encodeURIComponent(query)}`,
+    { cache: "no-store" },
+  );
+}
+
+export function reverseGeocodeLocation(latitude: number, longitude: number) {
+  return apiRequest<LocationSearchResult>(
+    `/api/locations/reverse?lat=${encodeURIComponent(String(latitude))}&lon=${encodeURIComponent(String(longitude))}`,
+    { cache: "no-store" },
+  );
 }
 
 export function getFarmFields(id: string) {

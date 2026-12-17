@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/DemoBadge";
 import { FarmChatDrawer } from "@/components/FarmChatDrawer";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { LocationPickerModal } from "@/components/LocationPickerModal";
 import { useLocale } from "@/i18n/LocaleProvider";
 
 const links = [
@@ -36,6 +37,7 @@ export function FarmShell({ children }: { children: ReactNode }) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
+              <LocationPickerModal />
               <LanguageToggle tone="dark" />
               <span className="border border-[var(--vermilion)] bg-[var(--vermilion)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-widest text-white">
                 {t("common.demo")}

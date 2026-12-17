@@ -49,7 +49,11 @@ export function buildSoilNote(
   return `${observations.join("; ")}.`;
 }
 
-export function normalizeSoilReading(row: unknown, fieldName?: string): SoilReading {
+export function normalizeSoilReading(
+  row: unknown,
+  fieldName?: string,
+  locationInfo?: { locationKey?: string; locationName?: string },
+): SoilReading {
   const rowData = isRecord(row) ? row : {};
   const data = isRecord(rowData.data) ? rowData.data : {};
   const reading = {
@@ -68,7 +72,7 @@ export function normalizeSoilReading(row: unknown, fieldName?: string): SoilRead
         ? rawDate.slice(0, 10)
         : "";
 
-  return {
+  const normalized: SoilReading = {
     id: typeof rowData.id === "string" ? rowData.id : "",
     fieldId: typeof rowData.field_id === "string" ? rowData.field_id : "",
     fieldName:
@@ -86,6 +90,15 @@ export function normalizeSoilReading(row: unknown, fieldName?: string): SoilRead
     ph: reading.ph,
     note: buildSoilNote(reading),
   };
+  const locKey =
+    locationInfo?.locationKey ??
+    (typeof data.locationKey === "string" ? data.locationKey : undefined);
+  const locName =
+    locationInfo?.locationName ??
+    (typeof data.locationName === "string" ? data.locationName : undefined);
+  if (locKey) normalized.locationKey = locKey;
+  if (locName) normalized.locationName = locName;
+  return normalized;
 }
 
 export function getTodayDhakaDate() {
@@ -102,7 +115,7 @@ export function getTodayDhakaDate() {
 }
 
 export function fieldPlotToSoilReading(field: FieldPlot): SoilReading {
-  return {
+  const reading: SoilReading = {
     id: `live-${field.id}`,
     fieldId: field.id,
     fieldName: field.name,
@@ -121,6 +134,9 @@ export function fieldPlotToSoilReading(field: FieldPlot): SoilReading {
       note: field.statusNote,
     }),
   };
+  if (field.locationKey) reading.locationKey = field.locationKey;
+  if (field.locationName) reading.locationName = field.locationName;
+  return reading;
 }
 
 export async function upsertFieldSoilSnapshot(

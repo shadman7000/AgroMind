@@ -5,7 +5,9 @@ import {
   getFieldPlotValidationError,
   parseFieldPlot,
 } from "@/lib/farmValidation";
+import { getFieldLocationKey } from "@/lib/locations";
 import { upsertFieldSoilSnapshot } from "@/lib/soil";
+import type { FieldPlot } from "@/mocks/types";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -113,6 +115,12 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     "ph",
     "row",
     "col",
+    "locationKey",
+    "locationName",
+    "mapX",
+    "mapY",
+    "mapWidth",
+    "mapHeight",
   ]);
   const invalidKey = Object.keys(patch).find((key) => !allowedFields.has(key));
   if (invalidKey) {
@@ -176,29 +184,31 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
   try {
     const sql = await getDatabase();
-    const rows = await sql`
-      DELETE FROM fields AS target
-      WHERE target.user_id = ${user.userId}
-        AND target.id = ${id}
-        AND (
-          SELECT COUNT(*) FROM fields WHERE user_id = ${user.userId}
-        ) > 1
-      RETURNING target.id
+    const allRows = await sql`
+      SELECT id, data FROM fields WHERE user_id = ${user.userId}
     `;
-    if (rows.length > 0) {
-      await sql`
-        DELETE FROM soil_readings
-        WHERE user_id = ${user.userId} AND field_id = ${id}
-      `;
-      return privateJson({ success: true });
+    const targetRow = allRows.find((row) => String(row.id) === id);
+    if (!targetRow) {
+      return privateJson({ error: "Field not found" }, 404);
     }
 
-    const existing = await sql`
-      SELECT id FROM fields WHERE user_id = ${user.userId} AND id = ${id} LIMIT 1
+    const targetLocKey = getFieldLocationKey(targetRow.data as FieldPlot);
+    const sameLocationCount = allRows.filter(
+      (row) => getFieldLocationKey(row.data as FieldPlot) === targetLocKey,
+    ).length;
+
+    if (sameLocationCount <= 1) {
+      return privateJson({ error: "At least one field must remain" }, 409);
+    }
+
+    await sql`
+      DELETE FROM fields WHERE user_id = ${user.userId} AND id = ${id}
     `;
-    return existing.length === 0
-      ? privateJson({ error: "Field not found" }, 404)
-      : privateJson({ error: "At least one field must remain" }, 409);
+    await sql`
+      DELETE FROM soil_readings
+      WHERE user_id = ${user.userId} AND field_id = ${id}
+    `;
+    return privateJson({ success: true });
   } catch (error) {
     logApiFailure("DELETE /api/fields/[id]", error);
     return privateJson({ error: "Unable to delete field" }, 503);

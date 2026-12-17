@@ -1,52 +1,74 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useRef, useState } from "react";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { fields as defaultFields } from "@/mocks";
 import type { FieldPlot } from "@/mocks/types";
 
-type Parcel = {
-  id: string;
-  path: string;
-  labelX: number;
-  labelY: number;
-  badgeX: number;
-  badgeY: number;
+export type PlotRect = {
+  mapX: number;
+  mapY: number;
+  mapWidth: number;
+  mapHeight: number;
 };
 
-const PARCELS: Parcel[] = [
-  {
-    id: "field-a",
-    path: "M48 56 L248 42 L268 188 L62 206 Z",
-    labelX: 140,
-    labelY: 112,
-    badgeX: 150,
-    badgeY: 138,
-  },
-  {
-    id: "field-b",
-    path: "M278 48 L468 62 L452 210 L286 196 Z",
-    labelX: 368,
-    labelY: 118,
-    badgeX: 372,
-    badgeY: 144,
-  },
-  {
-    id: "field-c",
-    path: "M70 228 L274 214 L292 348 L86 362 Z",
-    labelX: 178,
-    labelY: 278,
-    badgeX: 186,
-    badgeY: 304,
-  },
+const SVG_WIDTH = 520;
+const SVG_HEIGHT = 400;
+const MIN_X = 16;
+const MIN_Y = 38;
+const MAX_X = 504;
+const MAX_Y = 362;
+const MIN_W = 72;
+const MIN_H = 54;
+const GRID = 4;
+
+const DEFAULT_RECTS: Record<string, PlotRect> = {
+  "field-a": { mapX: 48, mapY: 50, mapWidth: 204, mapHeight: 148 },
+  "field-b": { mapX: 280, mapY: 52, mapWidth: 184, mapHeight: 150 },
+  "field-c": { mapX: 68, mapY: 222, mapWidth: 204, mapHeight: 132 },
+};
+
+const FALLBACK_SLOTS: PlotRect[] = [
+  { mapX: 306, mapY: 232, mapWidth: 96, mapHeight: 62 },
+  { mapX: 408, mapY: 232, mapWidth: 88, mapHeight: 62 },
+  { mapX: 306, mapY: 300, mapWidth: 96, mapHeight: 58 },
+  { mapX: 408, mapY: 300, mapWidth: 88, mapHeight: 58 },
+  { mapX: 48, mapY: 54, mapWidth: 188, mapHeight: 140 },
+  { mapX: 262, mapY: 54, mapWidth: 188, mapHeight: 140 },
+  { mapX: 48, mapY: 214, mapWidth: 188, mapHeight: 136 },
 ];
 
-const EXTRA_SLOTS = [
-  { x: 308, y: 236, w: 62, h: 50 },
-  { x: 376, y: 238, w: 62, h: 50 },
-  { x: 308, y: 294, w: 62, h: 50 },
-  { x: 376, y: 296, w: 62, h: 50 },
-];
+function snap(value: number) {
+  return Math.round(value / GRID) * GRID;
+}
+
+function clampRect(rect: PlotRect): PlotRect {
+  const width = Math.max(MIN_W, Math.min(MAX_X - MIN_X, snap(rect.mapWidth)));
+  const height = Math.max(MIN_H, Math.min(MAX_Y - MIN_Y, snap(rect.mapHeight)));
+  const x = Math.max(MIN_X, Math.min(MAX_X - width, snap(rect.mapX)));
+  const y = Math.max(MIN_Y, Math.min(MAX_Y - height, snap(rect.mapY)));
+  return { mapX: x, mapY: y, mapWidth: width, mapHeight: height };
+}
+
+function getPlotRect(field: FieldPlot, index: number): PlotRect {
+  if (
+    typeof field.mapX === "number" &&
+    typeof field.mapY === "number" &&
+    typeof field.mapWidth === "number" &&
+    typeof field.mapHeight === "number"
+  ) {
+    return clampRect({
+      mapX: field.mapX,
+      mapY: field.mapY,
+      mapWidth: field.mapWidth,
+      mapHeight: field.mapHeight,
+    });
+  }
+  if (DEFAULT_RECTS[field.id]) {
+    return DEFAULT_RECTS[field.id];
+  }
+  return FALLBACK_SLOTS[index % FALLBACK_SLOTS.length];
+}
 
 function moistureFill(pct: number, selected: boolean) {
   if (pct < 35) {
@@ -90,28 +112,119 @@ function displayCrop(
   return value === key ? field.crop : value;
 }
 
+type DragSession = {
+  id: string;
+  mode: "move" | "resize";
+  startX: number;
+  startY: number;
+  origin: PlotRect;
+};
+
 export function FieldMap({
   fields,
   selectedId,
   onSelect,
+  onUpdateGeometry,
 }: {
   fields: FieldPlot[];
   selectedId: string;
   onSelect: (id: string) => void;
+  onUpdateGeometry?: (id: string, rect: PlotRect) => void;
 }) {
   const { t } = useLocale();
-  const byId = Object.fromEntries(fields.map((f) => [f.id, f]));
-  const fixedIds = new Set(PARCELS.map((p) => p.id));
-  const extras = fields.filter((f) => !fixedIds.has(f.id)).slice(0, EXTRA_SLOTS.length);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragRef = useRef<DragSession | null>(null);
+  const [liveDrag, setLiveDrag] = useState<{ id: string; rect: PlotRect } | null>(
+    null,
+  );
+
+  function toSvgPoint(clientX: number, clientY: number) {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return { x: 0, y: 0 };
+    return {
+      x: ((clientX - rect.left) / rect.width) * SVG_WIDTH,
+      y: ((clientY - rect.top) / rect.height) * SVG_HEIGHT,
+    };
+  }
+
+  function startDrag(
+    event: React.PointerEvent<Element>,
+    id: string,
+    mode: "move" | "resize",
+    origin: PlotRect,
+  ) {
+    event.stopPropagation();
+    onSelect(id);
+    if (!onUpdateGeometry) return;
+
+    const pt = toSvgPoint(event.clientX, event.clientY);
+    dragRef.current = { id, mode, startX: pt.x, startY: pt.y, origin };
+    setLiveDrag({ id, rect: origin });
+    svgRef.current?.setPointerCapture?.(event.pointerId);
+  }
+
+  function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const session = dragRef.current;
+    if (!session) return;
+    const pt = toSvgPoint(event.clientX, event.clientY);
+    const dx = pt.x - session.startX;
+    const dy = pt.y - session.startY;
+
+    const next =
+      session.mode === "move"
+        ? clampRect({
+            ...session.origin,
+            mapX: session.origin.mapX + dx,
+            mapY: session.origin.mapY + dy,
+          })
+        : clampRect({
+            ...session.origin,
+            mapWidth: session.origin.mapWidth + dx,
+            mapHeight: session.origin.mapHeight + dy,
+          });
+
+    setLiveDrag({ id: session.id, rect: next });
+  }
+
+  function finishDrag(event: React.PointerEvent<SVGSVGElement>) {
+    const session = dragRef.current;
+    if (!session) return;
+    dragRef.current = null;
+    try {
+      svgRef.current?.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore if pointer capture wasn't active.
+    }
+
+    const finalRect =
+      liveDrag && liveDrag.id === session.id ? liveDrag.rect : session.origin;
+    setLiveDrag(null);
+
+    if (
+      onUpdateGeometry &&
+      (finalRect.mapX !== session.origin.mapX ||
+        finalRect.mapY !== session.origin.mapY ||
+        finalRect.mapWidth !== session.origin.mapWidth ||
+        finalRect.mapHeight !== session.origin.mapHeight)
+    ) {
+      onUpdateGeometry(session.id, finalRect);
+    }
+  }
 
   return (
     <div className="space-y-3">
       <div className="border border-[var(--ink)] bg-[var(--parchment)]">
         <svg
-          viewBox="0 0 520 400"
-          className="h-auto w-full"
+          ref={svgRef}
+          viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+          className="h-auto w-full touch-none select-none"
           role="img"
           aria-label={t("field.mapLabel")}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
         >
           <defs>
             <pattern id="mapDots" width="12" height="12" patternUnits="userSpaceOnUse">
@@ -154,85 +267,84 @@ export function FieldMap({
             strokeDasharray="4 6"
           />
 
-          <path
-            d="M300 228 L448 236 L438 348 L308 340 Z"
-            fill="rgba(22,21,20,0.04)"
-            stroke="rgba(22,21,20,0.35)"
-            strokeWidth="1.5"
-            strokeDasharray="5 4"
-          />
-          {extras.length === 0 ? (
-            <text
-              x="372"
-              y="292"
-              textAnchor="middle"
-              className="fill-[var(--muted)]"
-              style={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
-            >
-              {t("field.rest")}
-            </text>
-          ) : null}
+          {fields.map((field, index) => {
+            const baseRect = getPlotRect(field, index);
+            const rect =
+              liveDrag && liveDrag.id === field.id ? liveDrag.rect : baseRect;
+            const selected = selectedId === field.id;
+            const cx = rect.mapX + rect.mapWidth / 2;
+            const cy = rect.mapY + rect.mapHeight / 2;
+            const name = displayName(field, t);
+            const crop = displayCrop(field, t);
+            const compact = rect.mapWidth < 120 || rect.mapHeight < 86;
+            const maxChars = Math.max(8, Math.floor(rect.mapWidth / 9));
+            const label =
+              name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
 
-          {PARCELS.map((parcel) => {
-            const field = byId[parcel.id];
-            if (!field) return null;
-            const selected = selectedId === parcel.id;
             return (
-              <g key={parcel.id}>
-                <motion.path
-                  d={parcel.path}
+              <g key={field.id}>
+                <rect
+                  x={rect.mapX}
+                  y={rect.mapY}
+                  width={rect.mapWidth}
+                  height={rect.mapHeight}
                   fill={moistureFill(field.moisturePct, selected)}
                   stroke={moistureStroke(field.moisturePct, selected)}
-                  strokeWidth={selected ? 3 : 1.75}
-                  initial={false}
-                  animate={{ scale: selected ? 1.01 : 1 }}
-                  style={{
-                    transformOrigin: `${parcel.labelX}px ${parcel.labelY}px`,
-                    cursor: "pointer",
-                  }}
-                  onClick={() => onSelect(parcel.id)}
+                  strokeWidth={selected ? 2.75 : 1.75}
+                  style={{ cursor: onUpdateGeometry ? "grab" : "pointer" }}
+                  onPointerDown={(e) => startDrag(e, field.id, "move", rect)}
                 />
-                <path d={parcel.path} fill="url(#cropRows)" opacity={0.55} pointerEvents="none" />
+                <rect
+                  x={rect.mapX}
+                  y={rect.mapY}
+                  width={rect.mapWidth}
+                  height={rect.mapHeight}
+                  fill="url(#cropRows)"
+                  opacity={0.55}
+                  pointerEvents="none"
+                />
                 <text
-                  x={parcel.labelX}
-                  y={parcel.labelY}
+                  x={cx}
+                  y={compact ? cy - 6 : cy - 12}
                   textAnchor="middle"
                   className="fill-[var(--ink)]"
                   style={{
-                    fontSize: 13,
+                    fontSize: compact ? 10 : 12.5,
                     fontWeight: 700,
                     fontFamily: "var(--font-body)",
                     pointerEvents: "none",
                   }}
                 >
-                  {displayName(field, t)}
+                  {label}
                 </text>
-                <text
-                  x={parcel.labelX}
-                  y={parcel.labelY + 16}
-                  textAnchor="middle"
-                  className="fill-[var(--muted)]"
-                  style={{
-                    fontSize: 10,
-                    fontFamily: "var(--font-mono)",
-                    pointerEvents: "none",
-                  }}
-                >
-                  {displayCrop(field, t)}
-                </text>
+                {!compact ? (
+                  <text
+                    x={cx}
+                    y={cy + 4}
+                    textAnchor="middle"
+                    className="fill-[var(--muted)]"
+                    style={{
+                      fontSize: 10,
+                      fontFamily: "var(--font-mono)",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    {crop}
+                  </text>
+                ) : null}
                 <rect
-                  x={parcel.badgeX - 28}
-                  y={parcel.badgeY - 11}
-                  width="56"
-                  height="18"
+                  x={cx - 24}
+                  y={compact ? cy + 4 : cy + 12}
+                  width="48"
+                  height="17"
                   fill={selected ? "var(--ink)" : "var(--newsprint)"}
                   stroke="var(--ink)"
                   strokeWidth="1.25"
                   pointerEvents="none"
                 />
                 <text
-                  x={parcel.badgeX}
-                  y={parcel.badgeY + 2}
+                  x={cx}
+                  y={compact ? cy + 16 : cy + 24}
                   textAnchor="middle"
                   fill={selected ? "var(--newsprint)" : "var(--ink)"}
                   style={{
@@ -244,44 +356,29 @@ export function FieldMap({
                 >
                   {field.moisturePct}%
                 </text>
-              </g>
-            );
-          })}
 
-          {extras.map((field, index) => {
-            const slot = EXTRA_SLOTS[index];
-            const selected = selectedId === field.id;
-            const cx = slot.x + slot.w / 2;
-            const cy = slot.y + slot.h / 2;
-            return (
-              <g key={field.id} style={{ cursor: "pointer" }} onClick={() => onSelect(field.id)}>
-                <rect
-                  x={slot.x}
-                  y={slot.y}
-                  width={slot.w}
-                  height={slot.h}
-                  fill={moistureFill(field.moisturePct, selected)}
-                  stroke={moistureStroke(field.moisturePct, selected)}
-                  strokeWidth={selected ? 2.5 : 1.5}
-                />
-                <text
-                  x={cx}
-                  y={cy - 2}
-                  textAnchor="middle"
-                  className="fill-[var(--ink)]"
-                  style={{ fontSize: 9, fontWeight: 700, pointerEvents: "none" }}
-                >
-                  {field.name.length > 10 ? `${field.name.slice(0, 9)}…` : field.name}
-                </text>
-                <text
-                  x={cx}
-                  y={cy + 12}
-                  textAnchor="middle"
-                  className="fill-[var(--ink)]"
-                  style={{ fontSize: 9, fontFamily: "var(--font-mono)", pointerEvents: "none" }}
-                >
-                  {field.moisturePct}%
-                </text>
+                {selected && onUpdateGeometry ? (
+                  <g
+                    style={{ cursor: "nwse-resize" }}
+                    onPointerDown={(e) => startDrag(e, field.id, "resize", rect)}
+                  >
+                    <rect
+                      x={rect.mapX + rect.mapWidth - 14}
+                      y={rect.mapY + rect.mapHeight - 14}
+                      width="14"
+                      height="14"
+                      fill="var(--ink)"
+                      stroke="var(--newsprint)"
+                      strokeWidth="1"
+                    />
+                    <path
+                      d={`M${rect.mapX + rect.mapWidth - 10} ${rect.mapY + rect.mapHeight - 4} L${rect.mapX + rect.mapWidth - 4} ${rect.mapY + rect.mapHeight - 10}`}
+                      stroke="var(--newsprint)"
+                      strokeWidth="1.5"
+                      pointerEvents="none"
+                    />
+                  </g>
+                ) : null}
               </g>
             );
           })}
@@ -330,7 +427,9 @@ export function FieldMap({
           {t("field.legendCanal")}
         </span>
       </div>
-      <p className="text-xs text-[var(--muted)]">{t("field.mapHint")}</p>
+      <p className="text-xs text-[var(--muted)]">
+        {onUpdateGeometry ? t("field.mapDragHint") : t("field.mapHint")}
+      </p>
     </div>
   );
 }

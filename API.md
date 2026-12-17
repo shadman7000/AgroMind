@@ -62,6 +62,23 @@ seeded on first request if they do not have a farm record.
 - `404`: `{ "error": "Farm not found" }` when the farm is not owned by the user.
 - `503`: `{ "error": "Unable to load farm" }` on database failure.
 
+### `PATCH /api/farms/[id]` — Live - Neon Postgres (200)
+
+Updates the authenticated user's farm location and coordinates:
+`{ "location": string, "latitude": number, "longitude": number }`.
+Returns the updated `Farm` JSON (`latitude` in `[-90, 90]`, `longitude` in `[-180, 180]`),
+`400` on invalid input, `404` if not owned, or `503` on database failure.
+
+### `GET /api/locations/search?q=...` — Live - OpenStreetMap Nominatim (200)
+
+Protected proxy that searches OpenStreetMap Nominatim (up to 5 places) and
+returns `{ "results": [{ "name": string, "fullName": string, "latitude": number, "longitude": number }] }`.
+
+### `GET /api/locations/reverse?lat=...&lon=...` — Live - OpenStreetMap Nominatim (200)
+
+Protected proxy that reverse-geocodes coordinates into `{ "name": string, "fullName": string, "latitude": number, "longitude": number }`.
+Returns `400` for invalid coordinates.
+
 ### `GET /api/farms/[id]/fields` — Live - Neon Postgres
 
 Returns the authenticated user's `FieldPlot[]` for the requested farm. The farm

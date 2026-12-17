@@ -6,6 +6,8 @@ export interface Farm {
   id: string;
   name: string;
   location: string;
+  latitude?: number;
+  longitude?: number;
   crop: string;
   greeting: string;
 }
@@ -24,6 +26,12 @@ export interface FieldPlot {
   ph: number;
   row: number;
   col: number;
+  locationKey?: string;
+  locationName?: string;
+  mapX?: number;
+  mapY?: number;
+  mapWidth?: number;
+  mapHeight?: number;
 }
 
 export interface SoilReading {
@@ -37,6 +45,8 @@ export interface SoilReading {
   moisturePct: number;
   ph: number;
   note: string;
+  locationKey?: string;
+  locationName?: string;
 }
 
 export interface WeatherDay {

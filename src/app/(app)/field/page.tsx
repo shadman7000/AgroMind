@@ -5,11 +5,12 @@ import Link from "next/link";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
 import { FieldEditor } from "@/components/FieldEditor";
-import { FieldMap } from "@/components/FieldMap";
+import { FieldMap, type PlotRect } from "@/components/FieldMap";
 import { SoilGauge } from "@/components/SoilGauge";
 import { DropMark } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { ApiError } from "@/lib/apiClient";
+import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import {
   createEmptyField,
   createField,
@@ -29,6 +30,17 @@ export default function FieldPage() {
   const [selectedId, setSelectedId] = useState("field-b");
   const [mutationError, setMutationError] = useState<unknown | null>(null);
   const [pendingSave, setPendingSave] = useState<FieldPlot | null>(null);
+
+  const { retry } = resource;
+
+  useEffect(() => {
+    const onLocationChange = () => {
+      setPendingSave(null);
+      retry();
+    };
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+  }, [retry]);
 
   useEffect(() => {
     if (!pendingSave) return;
@@ -61,6 +73,12 @@ export default function FieldPage() {
     setMutationError(null);
     setPendingSave(next);
     setPlots(plots.map((field) => (field.id === next.id ? next : field)));
+  }
+
+  function updateGeometry(id: string, rect: PlotRect) {
+    const target = plots.find((field) => field.id === id);
+    if (!target) return;
+    updateFocus({ ...target, ...rect });
   }
 
   async function addField() {
@@ -158,7 +176,12 @@ export default function FieldPage() {
                 {t("field.openSoil")}
               </Link>
             </div>
-            <FieldMap fields={plots} selectedId={focus.id} onSelect={setSelectedId} />
+            <FieldMap
+              fields={plots}
+              selectedId={focus.id}
+              onSelect={setSelectedId}
+              onUpdateGeometry={updateGeometry}
+            />
             {!canAdd ? (
               <p className="mt-3 text-xs text-[var(--muted)]">{t("field.addLimit")}</p>
             ) : null}

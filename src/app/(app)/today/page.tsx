@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { JobCard } from "@/components/JobCard";
 import { ApiPageState } from "@/components/ApiPageState";
@@ -16,6 +16,7 @@ import {
 } from "@/components/icons/WeatherMark";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { getToday } from "@/lib/api";
+import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import { staggerContainer, staggerItem } from "@/lib/motion";
 import { useApiResource } from "@/lib/useApiResource";
 import { fields as defaultFields } from "@/mocks";
@@ -96,6 +97,12 @@ export default function TodayPage() {
   const { t } = useLocale();
   const reduce = useReducedMotion();
   const { data, loading, error, retry } = useApiResource(getToday);
+
+  useEffect(() => {
+    const onLocationChange = () => retry();
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+  }, [retry]);
 
   if (loading || error || !data) {
     return (
@@ -206,7 +213,10 @@ export default function TodayPage() {
                 </p>
                 <p className="display mt-1 text-2xl text-[var(--ink)]">{nearestStation.tempC}°</p>
                 <p className="text-xs text-[var(--muted)]">
-                  {t(`station.${nearestStation.id}.name`)}
+                  {nearestStation.id === "st-savar" &&
+                  nearestStation.name !== "Savar Agro Station (demo)"
+                    ? nearestStation.name
+                    : t(`station.${nearestStation.id}.name`)}
                 </p>
               </div>
             </div>
