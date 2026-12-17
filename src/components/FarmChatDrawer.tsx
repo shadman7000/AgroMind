@@ -229,8 +229,9 @@ export function FarmChatDrawer() {
               </div>
             ) : (
               messages.map((msg) => {
-                const displayContent =
+                const rawContent =
                   translatedByLocale[locale]?.[msg.id] ?? msg.content;
+                const displayContent = rawContent.replace(/<\/?[a-z][^>]*>/gi, "");
                 return (
                   <div
                     key={msg.id}

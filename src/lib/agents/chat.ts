@@ -43,6 +43,10 @@ function buildFallbackChatReply(
   return `${plotPart}${rainPart}${riskPart}`.trim();
 }
 
+function sanitizePlainText(text: string): string {
+  return text.replace(/<\/?[a-z][^>]*>/gi, "").trim();
+}
+
 export async function generateChatReply(
   state: FieldState,
   history: ChatMessage[],
@@ -93,6 +97,7 @@ export async function generateChatReply(
 
   const prompt = `You are AgroMind Copilot, a practical agronomy & farm-decision assistant for smallholder farmers in Bangladesh.
 ${languageRule}
+Use plain text only — never include HTML tags (like <b>) or Markdown syntax.
 Be concise (2-5 sentences or short bullets). Ground every answer in the farmer's live field, soil, weather, and market data below. Do not invent sensor numbers that are not in the data.
 
 Live Farm State JSON:
@@ -113,8 +118,17 @@ ${userMessage}`;
     };
   }
 
+  const clean = sanitizePlainText(reply);
+  if (!clean) {
+    return {
+      content: buildFallbackChatReply(state, locale),
+      source: "fallback",
+      model: null,
+    };
+  }
+
   return {
-    content: reply.slice(0, 2000),
+    content: clean.slice(0, 2000),
     source: "gemini",
     model: getGeminiModelName(),
   };
@@ -133,6 +147,7 @@ export async function translateChatMessages(
 
   const prompt = `Translate each item's "content" field into ${targetLang}.
 Keep every "id" exact and unchanged.
+Use plain text only — never include HTML tags (like <b>) or Markdown syntax.
 
 Input JSON:
 ${JSON.stringify(messages.slice(0, 30))}
@@ -155,10 +170,12 @@ Respond with ONE JSON object matching:
       "id" in item &&
       "content" in item &&
       typeof item.id === "string" &&
-      typeof item.content === "string" &&
-      item.content.trim()
+      typeof item.content === "string"
     ) {
-      map[item.id] = item.content.trim().slice(0, 2000);
+      const clean = sanitizePlainText(item.content);
+      if (clean) {
+        map[item.id] = clean.slice(0, 2000);
+      }
     }
   }
 
