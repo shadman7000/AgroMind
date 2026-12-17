@@ -42,6 +42,23 @@ export async function getDatabase() {
           PRIMARY KEY (user_id, job_date, id)
         )
       `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS soil_readings (
+          id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          field_id TEXT NOT NULL,
+          reading_date DATE NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, id)
+        )
+      `;
+
+      await sql`
+        CREATE INDEX IF NOT EXISTS soil_readings_user_field_date_idx
+        ON soil_readings (user_id, field_id, reading_date DESC)
+      `;
     })();
   }
 

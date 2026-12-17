@@ -32,6 +32,13 @@ export type WeatherData = {
   weatherStations: WeatherStation[];
 };
 
+export type FieldSoilData = {
+  fieldId: string;
+  fieldName: string;
+  latest: SoilReading | null;
+  history: SoilReading[];
+};
+
 export type WhatIfResult = {
   rainy: boolean;
   wateringLiters: number;
@@ -79,6 +86,13 @@ export function getToday() {
 
 export function getSoil() {
   return apiRequest<SoilReading[]>("/api/soil");
+}
+
+export function getFieldSoil(id: string) {
+  return apiRequest<FieldSoilData>(
+    `/api/fields/${encodeURIComponent(id)}/soil`,
+    { cache: "no-store" },
+  );
 }
 
 export function getWeather() {
