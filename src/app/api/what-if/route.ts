@@ -1,7 +1,10 @@
 import { defaultWhatIf, evaluateWhatIf } from "@/mocks";
 import type { WhatIfControls } from "@/mocks/types";
-import { privateJson } from "@/lib/apiResponse";
+import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
+import { getDatabase } from "@/lib/database";
+
+const LATEST_SCENARIO_ID = "latest";
 
 function isWhatIfControls(value: unknown): value is WhatIfControls {
   if (typeof value !== "object" || value === null) return false;
@@ -31,8 +34,27 @@ export async function GET() {
   const user = await requireUser();
   if (user instanceof Response) return user;
 
-  // TODO: Replace mock data with real database or external API logic.
-  return privateJson({ controls: defaultWhatIf, result: evaluateWhatIf(defaultWhatIf) });
+  try {
+    const sql = await getDatabase();
+    const rows = await sql`
+      SELECT controls, result FROM what_if_scenarios
+      WHERE user_id = ${user.userId} AND id = ${LATEST_SCENARIO_ID}
+      LIMIT 1
+    `;
+    if (rows.length > 0 && isWhatIfControls(rows[0].controls)) {
+      return privateJson({
+        controls: rows[0].controls,
+        result: evaluateWhatIf(rows[0].controls),
+      });
+    }
+  } catch (error) {
+    logApiFailure("GET /api/what-if", error);
+  }
+
+  return privateJson({
+    controls: defaultWhatIf,
+    result: evaluateWhatIf(defaultWhatIf),
+  });
 }
 
 export async function POST(request: Request) {
@@ -51,6 +73,26 @@ export async function POST(request: Request) {
     return privateJson({ error: "Invalid what-if controls" }, 400);
   }
 
-  // TODO: Replace mock data with real database or external API logic.
-  return privateJson({ controls, result: evaluateWhatIf(controls) });
+  const result = evaluateWhatIf(controls);
+  try {
+    const sql = await getDatabase();
+    await sql`
+      INSERT INTO what_if_scenarios (id, user_id, controls, result)
+      VALUES (
+        ${LATEST_SCENARIO_ID},
+        ${user.userId},
+        ${JSON.stringify(controls)}::jsonb,
+        ${JSON.stringify(result)}::jsonb
+      )
+      ON CONFLICT (user_id, id)
+      DO UPDATE SET
+        controls = EXCLUDED.controls,
+        result = EXCLUDED.result,
+        updated_at = NOW()
+    `;
+  } catch (error) {
+    logApiFailure("POST /api/what-if", error);
+  }
+
+  return privateJson({ controls, result });
 }

@@ -5,6 +5,7 @@ import { signOut, useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/DemoBadge";
+import { FarmChatDrawer } from "@/components/FarmChatDrawer";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLocale } from "@/i18n/LocaleProvider";
 
@@ -69,6 +70,7 @@ export function FarmShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-3 py-5 sm:px-6 sm:py-10">{children}</main>
+      <FarmChatDrawer />
     </div>
   );
 }
