@@ -65,6 +65,16 @@ estimate is calculated through the protected `/api/costing/estimate` endpoint.
 The API is same-origin with the frontend by default, so no CORS configuration or
 frontend API URL is needed. `NEXT_PUBLIC_API_URL` is optional and can point the
 shared client at another API origin; leave it empty for same-origin `/api` routes.
+
+## Database Schema, Migrations & Seeding
+
+See [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) for the ER diagram and
+table reference. Apply versioned SQL migrations with `npm run db:migrate`, then
+seed the Plot B thirsty demo data with `npm run db:seed`. Both scripts load
+`.env.local` or `.env` automatically and require `DATABASE_URL`. Set
+`SEED_USER_ID` to choose the account ID for the seeded rows; it defaults to
+`demo-user`.
+
 ### Costing estimate formula
 
 The costing estimate API calculates expected crop yield, revenue, total production cost, and estimated profit.
