@@ -62,12 +62,15 @@ seeded on first request if they do not have a farm record.
 - `404`: `{ "error": "Farm not found" }` when the farm is not owned by the user.
 - `503`: `{ "error": "Unable to load farm" }` on database failure.
 
-### `PATCH /api/farms/[id]` — Live - Neon Postgres (200)
+### `GET /api/farms` & `POST /api/farms` — Live - Neon Postgres (200 / 201)
 
-Updates the authenticated user's farm location and coordinates:
-`{ "location": string, "latitude": number, "longitude": number }`.
-Returns the updated `Farm` JSON (`latitude` in `[-90, 90]`, `longitude` in `[-180, 180]`),
-`400` on invalid input, `404` if not owned, or `503` on database failure.
+- `GET` (200): returns `{ "activeFarmId": string, "farms": (Farm & { plotCount: number })[] }`.
+- `POST` (201): creates a new farm `{ "name": string, "location": string, "latitude": number, "longitude": number, "crop"?: string }`, sets it active, seeds a starter plot for its location, and returns `{ "farm": Farm, "activeFarmId": string }`.
+
+### `PATCH /api/farms/[id]` & `DELETE /api/farms/[id]` — Live - Neon Postgres (200)
+
+- `PATCH` (200): updates `{ "active"?: boolean, "name"?: string, "crop"?: string, "location"?: string, "latitude"?: number, "longitude"?: number }`. Setting `active: true` switches the active farm across all screens.
+- `DELETE` (200): deletes a saved farm and returns `{ "success": true, "activeFarmId": string }` (`409` if only one farm remains).
 
 ### `GET /api/locations/search?q=...` — Live - OpenStreetMap Nominatim (200)
 

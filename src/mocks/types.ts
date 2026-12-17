@@ -8,6 +8,7 @@ export interface Farm {
   location: string;
   latitude?: number;
   longitude?: number;
+  active?: boolean;
   crop: string;
   greeting: string;
 }

@@ -12,6 +12,7 @@ import { useLocale } from "@/i18n/LocaleProvider";
 
 const links = [
   { href: "/today", labelKey: "nav.today" },
+  { href: "/farms", labelKey: "nav.farms" },
   { href: "/field", labelKey: "nav.field" },
   { href: "/soil", labelKey: "nav.soil" },
   { href: "/weather", labelKey: "nav.weather" },

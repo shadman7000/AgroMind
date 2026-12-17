@@ -49,6 +49,48 @@ export type FieldSoilData = {
   history: SoilReading[];
 };
 
+export type FarmSummary = Farm & {
+  plotCount: number;
+};
+
+export type FarmsResponse = {
+  activeFarmId: string;
+  farms: FarmSummary[];
+};
+
+export function getFarms() {
+  return apiRequest<FarmsResponse>("/api/farms", {
+    cache: "no-store",
+  });
+}
+
+export function createFarm(input: {
+  name: string;
+  location: string;
+  latitude: number;
+  longitude: number;
+  crop?: string;
+}) {
+  return apiRequest<{ farm: Farm; activeFarmId: string }>("/api/farms", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function activateFarm(id: string) {
+  return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ active: true }),
+  });
+}
+
+export function deleteFarm(id: string) {
+  return apiRequest<{ success: true; activeFarmId: string }>(
+    `/api/farms/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
 export function getFarm(id: string) {
   return apiRequest<Farm>(`/api/farms/${encodeURIComponent(id)}`, {
     cache: "no-store",

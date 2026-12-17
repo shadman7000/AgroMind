@@ -6,6 +6,7 @@ import {
   DEFAULT_LOCATION,
   DEFAULT_LOCATION_CACHE_KEY,
   getFieldLocationKey,
+  resolveFarmCoordinates,
 } from "@/lib/locations";
 import { upsertFieldSoilSnapshot } from "@/lib/soil";
 
@@ -30,9 +31,66 @@ export async function getUserFarm(sql: Database, userId: string): Promise<Farm> 
     SELECT data FROM farms
     WHERE user_id = ${userId}
     ORDER BY id
-    LIMIT 1
   `;
-  return (rows[0]?.data as Farm | undefined) ?? farm;
+  const all = rows.map((row) => row.data as Farm);
+  return all.find((item) => item.active === true) ?? all[0] ?? farm;
+}
+
+export async function listUserFarms(sql: Database, userId: string) {
+  await ensureUserFarm(sql, userId);
+  const [farmRows, fieldRows] = await Promise.all([
+    sql`
+      SELECT data FROM farms
+      WHERE user_id = ${userId}
+      ORDER BY id
+    `,
+    sql`
+      SELECT data FROM fields
+      WHERE user_id = ${userId}
+    `,
+  ]);
+
+  const rawFarms = farmRows.map((row) => row.data as Farm);
+  const activeFarm =
+    rawFarms.find((item) => item.active === true) ?? rawFarms[0];
+  const activeFarmId = activeFarm?.id ?? farm.id;
+  const allFields = fieldRows.map((row) => row.data as FieldPlot);
+
+  const farms = rawFarms.map((item) => {
+    const coords = resolveFarmCoordinates(item);
+    const plotCount = allFields.filter(
+      (field) => getFieldLocationKey(field) === coords.cacheKey,
+    ).length;
+    return {
+      ...item,
+      active: item.id === activeFarmId,
+      plotCount,
+    };
+  });
+
+  return { activeFarmId, farms };
+}
+
+export async function setActiveFarm(
+  sql: Database,
+  userId: string,
+  targetFarmId: string,
+) {
+  const rows = await sql`
+    SELECT id, data FROM farms WHERE user_id = ${userId}
+  `;
+  await Promise.all(
+    rows.map((row) => {
+      const id = String(row.id);
+      const data = row.data as Farm;
+      const next: Farm = { ...data, active: id === targetFarmId };
+      return sql`
+        UPDATE farms
+        SET data = ${JSON.stringify(next)}::jsonb, updated_at = NOW()
+        WHERE user_id = ${userId} AND id = ${id}
+      `;
+    }),
+  );
 }
 
 export async function getLocationFields(

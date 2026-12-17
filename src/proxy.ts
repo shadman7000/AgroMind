@@ -10,6 +10,7 @@ export default auth((request) => {
 export const config = {
   matcher: [
     "/today/:path*",
+    "/farms/:path*",
     "/field/:path*",
     "/soil/:path*",
     "/weather/:path*",

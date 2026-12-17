@@ -4,10 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { InteractiveOsmMap } from "@/components/InteractiveOsmMap";
 import { useLocale } from "@/i18n/LocaleProvider";
 import {
-  getFarm,
+  activateFarm,
+  createFarm,
+  getFarms,
   reverseGeocodeLocation,
   searchLocations,
   updateFarmLocation,
+  type FarmSummary,
   type LocationSearchResult,
 } from "@/lib/api";
 import {
@@ -17,17 +20,18 @@ import {
   resolveFarmCoordinates,
 } from "@/lib/locations";
 
-const DEFAULT_FARM_ID = "farm-demo-1";
-
 export function LocationPickerModal() {
   const { t, locale } = useLocale();
   const [open, setOpen] = useState(false);
+  const [farms, setFarms] = useState<FarmSummary[]>([]);
+  const [activeFarmId, setActiveFarmId] = useState("farm-demo-1");
   const [current, setCurrent] = useState({
     name: DEFAULT_LOCATION.name,
     latitude: DEFAULT_LOCATION.latitude,
     longitude: DEFAULT_LOCATION.longitude,
   });
   const [draft, setDraft] = useState(current);
+  const [farmNameDraft, setFarmNameDraft] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<LocationSearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -36,6 +40,40 @@ export function LocationPickerModal() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const reverseReqId = useRef(0);
+
+  const syncFarms = useCallback(async () => {
+    try {
+      const res = await getFarms();
+      setFarms(res.farms);
+      setActiveFarmId(res.activeFarmId);
+      const active =
+        res.farms.find((f) => f.id === res.activeFarmId) ?? res.farms[0];
+      if (active) {
+        const resolved = resolveFarmCoordinates(active);
+        const next = {
+          name: resolved.name,
+          latitude: resolved.latitude,
+          longitude: resolved.longitude,
+        };
+        setCurrent(next);
+        setDraft(next);
+      }
+    } catch {
+      // Keep defaults if farms haven't loaded yet.
+    }
+  }, []);
+
+  useEffect(() => {
+    const onLocationChange = () => {
+      void syncFarms();
+    };
+    const timer = window.setTimeout(onLocationChange, 0);
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    };
+  }, [syncFarms]);
 
   const handleMapPick = useCallback((lat: number, lon: number) => {
     const reqId = ++reverseReqId.current;
@@ -62,34 +100,14 @@ export function LocationPickerModal() {
       });
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void getFarm(DEFAULT_FARM_ID)
-      .then((farm) => {
-        if (!active) return;
-        const resolved = resolveFarmCoordinates(farm);
-        const next = {
-          name: resolved.name,
-          latitude: resolved.latitude,
-          longitude: resolved.longitude,
-        };
-        setCurrent(next);
-        setDraft(next);
-      })
-      .catch(() => {
-        // Keep default location if farm hasn't loaded yet.
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   function openModal() {
     setDraft(current);
+    setFarmNameDraft("");
     setErrorMsg("");
     setResults([]);
     setHasSearched(false);
     setOpen(true);
+    void syncFarms();
   }
 
   async function handleSearch() {
@@ -146,24 +164,13 @@ export function LocationPickerModal() {
     );
   }
 
-  async function handleSave() {
-    if (saving) return;
+  async function handleSwitchFarm(farmId: string) {
+    if (saving || farmId === activeFarmId) return;
     setSaving(true);
     setErrorMsg("");
     try {
-      const updated = await updateFarmLocation(DEFAULT_FARM_ID, {
-        location: draft.name,
-        latitude: draft.latitude,
-        longitude: draft.longitude,
-      });
-      const resolved = resolveFarmCoordinates(updated);
-      const next = {
-        name: resolved.name,
-        latitude: resolved.latitude,
-        longitude: resolved.longitude,
-      };
-      setCurrent(next);
-      setDraft(next);
+      await activateFarm(farmId);
+      await syncFarms();
       setOpen(false);
       window.dispatchEvent(new Event(LOCATION_CHANGE_EVENT));
     } catch {
@@ -173,16 +180,64 @@ export function LocationPickerModal() {
     }
   }
 
+  async function handleUpdateCurrent() {
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      await updateFarmLocation(activeFarmId, {
+        location: draft.name,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
+      });
+      await syncFarms();
+      setOpen(false);
+      window.dispatchEvent(new Event(LOCATION_CHANGE_EVENT));
+    } catch {
+      setErrorMsg(t("location.saveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveAsNew() {
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg("");
+    const shortLoc = draft.name.split(",")[0]?.trim() || draft.name;
+    const finalName = farmNameDraft.trim() || `${shortLoc} Farm`;
+    try {
+      await createFarm({
+        name: finalName,
+        location: draft.name,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
+      });
+      await syncFarms();
+      setFarmNameDraft("");
+      setOpen(false);
+      window.dispatchEvent(new Event(LOCATION_CHANGE_EVENT));
+    } catch {
+      setErrorMsg(t("location.saveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const activeFarm = farms.find((f) => f.id === activeFarmId);
+
   return (
     <>
       <button
         type="button"
         onClick={openModal}
         title={t("location.button")}
-        className="inline-flex max-w-44 items-center gap-1.5 border border-[rgba(243,239,230,0.45)] px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-wider text-[var(--newsprint)] hover:bg-[rgba(243,239,230,0.12)]"
+        className="inline-flex max-w-48 items-center gap-1.5 border border-[rgba(243,239,230,0.45)] px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-wider text-[var(--newsprint)] hover:bg-[rgba(243,239,230,0.12)]"
       >
         <span aria-hidden>⌖</span>
-        <span className="truncate">{current.name}</span>
+        <span className="truncate">
+          {activeFarm ? `${activeFarm.name} · ${current.name}` : current.name}
+        </span>
       </button>
 
       {open ? (
@@ -212,6 +267,53 @@ export function LocationPickerModal() {
             </div>
 
             <div className="space-y-4 p-4 sm:p-5">
+              {farms.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="font-[family-name:var(--font-mono)] text-[10px] font-bold uppercase tracking-wider text-[var(--soil)]">
+                    {t("location.savedFarms")}
+                  </p>
+                  <div className="grid max-h-36 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                    {farms.map((farm) => {
+                      const isActive = farm.id === activeFarmId;
+                      return (
+                        <button
+                          key={farm.id}
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleSwitchFarm(farm.id)}
+                          className={`border px-3 py-2 text-left transition ${
+                            isActive
+                              ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--newsprint)]"
+                              : "border-[rgba(22,21,20,0.22)] bg-[var(--parchment)] text-[var(--ink)] hover:border-[var(--ink)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-bold">
+                              {farm.name}
+                            </span>
+                            {isActive ? (
+                              <span className="shrink-0 font-[family-name:var(--font-mono)] text-[9px] uppercase tracking-wider opacity-85">
+                                {t("location.active")}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p
+                            className={`mt-0.5 truncate text-[11px] ${
+                              isActive
+                                ? "text-[rgba(243,239,230,0.78)]"
+                                : "text-[var(--muted)]"
+                            }`}
+                          >
+                            ⌖ {farm.location} ·{" "}
+                            {t("location.plotsCount", { n: farm.plotCount })}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -245,7 +347,7 @@ export function LocationPickerModal() {
               </form>
 
               {results.length > 0 ? (
-                <ul className="max-h-36 divide-y divide-[rgba(22,21,20,0.12)] overflow-y-auto border border-[var(--ink)] bg-[var(--parchment)]">
+                <ul className="max-h-32 divide-y divide-[rgba(22,21,20,0.12)] overflow-y-auto border border-[var(--ink)] bg-[var(--parchment)]">
                   {results.map((item) => (
                     <li key={`${item.latitude}-${item.longitude}-${item.name}`}>
                       <button
@@ -320,6 +422,15 @@ export function LocationPickerModal() {
                 <p className="text-xs text-[var(--muted)]">{t("location.mapHint")}</p>
               </div>
 
+              <input
+                type="text"
+                value={farmNameDraft}
+                maxLength={120}
+                onChange={(e) => setFarmNameDraft(e.target.value)}
+                placeholder={t("location.farmNamePlaceholder")}
+                className="w-full border border-[var(--ink)] bg-[var(--parchment)] px-3 py-2 text-xs outline-none focus:border-[var(--leaf)]"
+              />
+
               {errorMsg ? (
                 <p role="alert" className="text-xs font-semibold text-[var(--danger)]">
                   {errorMsg}
@@ -329,18 +440,19 @@ export function LocationPickerModal() {
               <div className="flex flex-wrap justify-end gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
-                  className="btn btn-secondary text-xs"
+                  disabled={saving}
+                  onClick={() => void handleUpdateCurrent()}
+                  className="btn btn-secondary text-xs disabled:opacity-50"
                 >
-                  {t("location.close")}
+                  {saving ? t("location.saving") : t("location.updateCurrent")}
                 </button>
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void handleSave()}
+                  onClick={() => void handleSaveAsNew()}
                   className="btn btn-primary text-xs disabled:opacity-50"
                 >
-                  {saving ? t("location.saving") : t("location.save")}
+                  {saving ? t("location.saving") : t("location.saveAsNew")}
                 </button>
               </div>
             </div>
