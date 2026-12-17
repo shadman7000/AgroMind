@@ -14,6 +14,10 @@ const priorityClass: Record<TodayJob["priority"], string> = {
 
 export function JobCard({ job }: { job: TodayJob }) {
   const { t } = useLocale();
+  const tOrFallback = (key: string, fallback: string) => {
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
 
   return (
     <motion.article
@@ -27,15 +31,21 @@ export function JobCard({ job }: { job: TodayJob }) {
       </div>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="display text-lg text-[var(--ink)]">{t(`job.${job.id}.title`)}</h3>
+          <h3 className="display text-lg text-[var(--ink)]">
+            {tOrFallback(`job.${job.id}.title`, job.title)}
+          </h3>
           <span
             className={`px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-[0.65rem] font-bold uppercase tracking-wide ${priorityClass[job.priority]}`}
           >
             {t(`common.priority.${job.priority}`)}
           </span>
         </div>
-        <p className="text-sm leading-relaxed text-[var(--muted)]">{t(`job.${job.id}.detail`)}</p>
-        <p className="mono-label text-[var(--soil)]">{t(`job.${job.id}.field`)}</p>
+        <p className="text-sm leading-relaxed text-[var(--muted)]">
+          {tOrFallback(`job.${job.id}.detail`, job.detail)}
+        </p>
+        <p className="mono-label text-[var(--soil)]">
+          {tOrFallback(`job.${job.id}.field`, job.fieldName)}
+        </p>
       </div>
     </motion.article>
   );

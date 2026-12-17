@@ -3,10 +3,10 @@ import { privateJson, logApiFailure } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
 
 export async function GET() {
-  try {
-    const user = await requireUser();
-    if (user instanceof Response) return user;
+  const user = await requireUser();
+  if (user instanceof Response) return user;
 
+  try {
     return privateJson({ diseaseRisks, monthlyOutlook, weatherForecast, weatherStations });
   } catch (error) {
     logApiFailure("GET /api/weather", error);

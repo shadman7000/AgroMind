@@ -164,6 +164,8 @@ export const en: Messages = {
   "costing.water": "Water / pump (৳)",
   "costing.fert": "Fertilizer (৳)",
   "costing.labor": "Labor (৳)",
+  "costing.other": "Other costs (৳)",
+  "costing.invalidInput": "Acres and expected yield must be greater than 0, and costs cannot be negative.",
   "costing.estimated": "Estimated profit",
   "costing.revenueCosts": "Revenue ৳{rev} − costs ৳{costs}",
 

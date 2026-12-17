@@ -164,6 +164,8 @@ export const bn: Messages = {
   "costing.water": "পানি / মোটর (৳)",
   "costing.fert": "সার (৳)",
   "costing.labor": "শ্রম (৳)",
+  "costing.other": "অন্যান্য খরচ (৳)",
+  "costing.invalidInput": "জমির পরিমাণ ও প্রত্যাশিত ফলন ০-এর বেশি হতে হবে এবং খরচ ঋণাত্মক হতে পারবে না।",
   "costing.estimated": "আনুমানিক মুনাফা",
   "costing.revenueCosts": "আয় ৳{rev} − খরচ ৳{costs}",
 
