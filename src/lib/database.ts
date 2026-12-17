@@ -1,3 +1,4 @@
+
 import { neon } from "@neondatabase/serverless";
 
 let tablesReady: Promise<void> | undefined;
@@ -20,6 +21,7 @@ export async function getDatabase() {
           PRIMARY KEY (user_id, id)
         )
       `;
+
       await sql`
         CREATE TABLE IF NOT EXISTS plans (
           id TEXT NOT NULL,
@@ -27,6 +29,17 @@ export async function getDatabase() {
           actions JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           PRIMARY KEY (user_id, id)
+        )
+      `;
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS jobs (
+          id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          job_date DATE NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, job_date, id)
         )
       `;
     })();
