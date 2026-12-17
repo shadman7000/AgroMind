@@ -45,6 +45,27 @@ export default function SoilPage() {
     );
   }
 
+  if (soilHistory.length === 0) {
+    return (
+      <PageEnter>
+        <section className="space-y-3">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
+            {t("soil.eyebrow")}
+          </p>
+          <h1 className="display text-3xl text-[var(--leaf-deep)] sm:text-4xl">
+            {t("soil.title")}
+          </h1>
+          <p className="text-[var(--muted)]">{t("soil.empty")}</p>
+        </section>
+      </PageEnter>
+    );
+  }
+
+  const translationOrFallback = (key: string, fallback: string) => {
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
+
   return (
     <PageEnter>
       <section className="space-y-8">
@@ -62,7 +83,7 @@ export default function SoilPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="display text-2xl text-[var(--ink)]">
-                    {t(`field.${row.fieldId}.name`)}
+                    {translationOrFallback(`field.${row.fieldId}.name`, row.fieldName)}
                   </h2>
                   <p className="mt-1 text-sm text-[var(--muted)]">
                     {t("soil.readingFrom", { date: row.date })}
@@ -99,7 +120,7 @@ export default function SoilPage() {
               </div>
 
               <p className="text-sm leading-relaxed text-[var(--muted)]">
-                {t(`soil.${row.id}.note`)}
+                {translationOrFallback(`soil.${row.id}.note`, row.note)}
               </p>
             </article>
           ))}

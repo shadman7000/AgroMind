@@ -55,7 +55,12 @@ is reachable and `503` when `DATABASE_URL` is missing or the database is unavail
    when no session exists. The health check is
    `https://YOUR-DEPLOYMENT-DOMAIN/api/health`.
 
-The first authenticated request to `/api/fields` or `/api/plan` creates the `fields` and `plans` tables if needed. Data is scoped by Google's stable account subject. Weather, soil, and what-if are served by protected API stubs that currently return mock data. Market prices are stored in Neon Postgres and served through the protected `/api/market/prices` endpoint. The costing estimate is calculated through the protected `/api/costing/estimate` endpoint.
+The first authenticated request to `/api/fields` or `/api/plan` creates the `fields` and `plans` tables if needed. Data is scoped by Google's stable account subject. Soil readings are persisted in Neon Postgres through `/api/soil` and
+`/api/fields/[id]/soil`; each user receives idempotently seeded demo readings
+when they have no soil history. Weather and what-if are served by protected API
+stubs that currently return mock data. Market prices are stored in Neon Postgres
+and served through the protected `/api/market/prices` endpoint. The costing
+estimate is calculated through the protected `/api/costing/estimate` endpoint.
 
 The API is same-origin with the frontend by default, so no CORS configuration or
 frontend API URL is needed. `NEXT_PUBLIC_API_URL` is optional and can point the

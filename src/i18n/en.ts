@@ -120,6 +120,7 @@ export const en: Messages = {
   "soil.title": "What’s in the ground",
   "soil.blurb": "Full nutrient names — not lab shorthand — so anyone on the farm can read the list.",
   "soil.readingFrom": "Reading from {date}",
+  "soil.empty": "No soil readings are available yet.",
   "soil.hintN": "Helps leafy growth (often shortened to N)",
   "soil.hintP": "Helps roots and flowering (often shortened to P)",
   "soil.hintK": "Helps strength and stress tolerance (often shortened to K)",

@@ -141,7 +141,7 @@ Returns the assembled today dashboard data with this exact response shape:
 Array entry shapes are specified below or in the `FieldPlot` and `PlanAction`
 sections.
 
-### `GET /api/soil` — Stub - Mock (200)
+### `GET /api/soil` — Live - Neon Postgres (200; database failure returns 503)
 
 Returns `SoilReading[]` (each array item has this shape):
 
@@ -161,6 +161,58 @@ Returns `SoilReading[]` (each array item has this shape):
   }
 ]
 ```
+
+On the first request for a user with no soil readings, demo readings are seeded
+from the mock dataset. Seeding is idempotent and existing readings are not
+overwritten. Subsequent requests return that user's persisted readings.
+
+### `GET /api/fields/[id]/soil` — Live - Neon Postgres (200)
+
+Returns the current field name and the user's soil readings for that field,
+ordered newest first. The `latest` value is the first history entry, or `null`
+when the field has no readings.
+
+```json
+{
+  "fieldId": "field-b",
+  "fieldName": "Plot B · East",
+  "latest": {
+    "id": "s1",
+    "fieldId": "field-b",
+    "fieldName": "Plot B · East",
+    "date": "2026-10-30",
+    "nitrogen": 22,
+    "phosphorus": 14,
+    "potassium": 19,
+    "moisturePct": 28,
+    "ph": 6.1,
+    "note": "Moisture dropped after two dry days."
+  },
+  "history": [
+    {
+      "id": "s1",
+      "fieldId": "field-b",
+      "fieldName": "Plot B · East",
+      "date": "2026-10-30",
+      "nitrogen": 22,
+      "phosphorus": 14,
+      "potassium": 19,
+      "moisturePct": 28,
+      "ph": 6.1,
+      "note": "Moisture dropped after two dry days."
+    }
+  ]
+}
+```
+
+For a field without readings, `latest` is `null` and `history` is `[]`.
+
+- `400`: `{ "error": "Invalid field ID" }` for an empty ID or one longer than
+  100 characters.
+- `401`: `{ "error": "Unauthorized" }`.
+- `404`: `{ "error": "Field not found" }` when the field does not belong to the
+  authenticated user.
+- `503`: `{ "error": "Unable to load field soil readings" }` on database failure.
 
 ### `GET /api/weather` — Stub - Mock (200)
 
