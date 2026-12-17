@@ -8,6 +8,8 @@ import { PageEnter } from "@/components/PageEnter";
 import { PlanActionCard } from "@/components/PlanActionCard";
 import { useLocale } from "@/i18n/LocaleProvider";
 import type { OutcomeRating } from "@/lib/agents/types";
+import { getFarms } from "@/lib/api";
+import { LOCATION_CHANGE_EVENT } from "@/lib/locations";
 import { softSpring } from "@/lib/motion";
 import {
   generatePlan,
@@ -25,7 +27,7 @@ import { useApiResource } from "@/lib/useApiResource";
 export default function PlanPage() {
   const { t, locale } = useLocale();
   const loadAll = useCallback(async () => {
-    const [actions, auditData] = await Promise.all([
+    const [actions, auditData, farmsData] = await Promise.all([
       loadPlan(),
       loadPlanAudit().catch(
         (): PlanAuditResponse => ({
@@ -34,14 +36,20 @@ export default function PlanPage() {
           outcomes: [],
         }),
       ),
+      getFarms().catch(() => null),
     ]);
-    return { actions, auditData };
+    const activeFarm =
+      farmsData?.farms.find((f) => f.id === farmsData.activeFarmId) ??
+      farmsData?.farms[0] ??
+      null;
+    return { actions, auditData, activeFarm };
   }, []);
 
   const resource = useApiResource(loadAll);
-  const { setData } = resource;
+  const { setData, retry } = resource;
   const actions = resource.data?.actions ?? [];
   const auditData = resource.data?.auditData;
+  const activeFarm = resource.data?.activeFarm ?? null;
   const latestGeneration = auditData?.latestGeneration ?? null;
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -65,6 +73,7 @@ export default function PlanPage() {
           setData((prev) =>
             prev
               ? {
+                  ...prev,
                   actions: res.actions,
                   auditData: {
                     ...prev.auditData,
@@ -104,6 +113,16 @@ export default function PlanPage() {
     locale,
     runTranslate,
   ]);
+
+  useEffect(() => {
+    const handleLocationChange = () => {
+      retry();
+    };
+    window.addEventListener(LOCATION_CHANGE_EVENT, handleLocationChange);
+    return () => {
+      window.removeEventListener(LOCATION_CHANGE_EVENT, handleLocationChange);
+    };
+  }, [retry]);
 
   const accepted = actions.filter((a) => a.status === "accepted").length;
   const rejected = actions.filter((a) => a.status === "rejected").length;
@@ -154,7 +173,11 @@ export default function PlanPage() {
           outcomes: auditData?.outcomes ?? [],
         }),
       );
-      resource.setData({ actions: result.actions, auditData: nextAudit });
+      resource.setData((prev) => ({
+        actions: result.actions,
+        auditData: nextAudit,
+        activeFarm: prev?.activeFarm ?? null,
+      }));
       setShowSpecialists(true);
     } catch {
       setMutationError(true);
@@ -245,9 +268,16 @@ export default function PlanPage() {
     <PageEnter>
       <section className="space-y-8">
         <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
-            {t("plan.eyebrow")}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
+              {t("plan.eyebrow")}
+            </p>
+            {activeFarm ? (
+              <span className="border border-[var(--ink)] bg-[var(--parchment)] px-2.5 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                ⌖ {activeFarm.name} · {activeFarm.location}
+              </span>
+            ) : null}
+          </div>
           <h1 className="display text-3xl text-[var(--leaf-deep)] sm:text-4xl">{t("plan.title")}</h1>
           <p className="max-w-2xl text-[var(--muted)]">{t("plan.blurb")}</p>
         </div>

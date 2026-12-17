@@ -172,9 +172,14 @@ export default function TodayPage() {
           <div className="space-y-4 p-4 sm:space-y-5 sm:p-8">
             <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-2 sm:space-y-3">
-                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
-                  {t("today.briefing", { farm: farm.name })}
-                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--soil)]">
+                    {t("today.briefing", { farm: farm.name })}
+                  </p>
+                  <span className="border border-[var(--ink)] bg-[var(--parchment)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--leaf-deep)]">
+                    ⌖ {farm.location}
+                  </span>
+                </div>
                 <h1 className="display text-2xl text-[var(--ink)] sm:text-5xl">
                   {t("today.jobsHeadline", { count: todayJobs.length })}
                   <span className="text-[var(--muted)]">
@@ -367,8 +372,13 @@ export default function TodayPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-end justify-between gap-3">
-            <h2 className="display text-2xl text-[var(--ink)]">{t("today.jobList")}</h2>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="display text-2xl text-[var(--ink)]">{t("today.jobList")}</h2>
+              <p className="mt-1 font-[family-name:var(--font-mono)] text-xs text-[var(--muted)]">
+                ⌖ {farm.name} · {farm.location}
+              </p>
+            </div>
             <p className="text-sm text-[var(--muted)]">
               {t("today.tasksQueued", { count: todayJobs.length })}
             </p>
