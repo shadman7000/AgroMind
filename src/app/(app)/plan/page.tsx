@@ -8,7 +8,7 @@ import { PageEnter } from "@/components/PageEnter";
 import { PlanActionCard } from "@/components/PlanActionCard";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { softSpring } from "@/lib/motion";
-import { loadPlan, resetPlan, savePlan } from "@/lib/planStore";
+import { loadPlan, resetPlan, updatePlanAction } from "@/lib/planStore";
 import type { PlanAction } from "@/mocks/types";
 import { useApiResource } from "@/lib/useApiResource";
 
@@ -22,23 +22,21 @@ export default function PlanPage() {
   const accepted = actions.filter((a) => a.status === "accepted").length;
   const rejected = actions.filter((a) => a.status === "rejected").length;
 
-  async function persistActions(next: PlanAction[]) {
-    setSaving(true);
-    try {
-      await savePlan(next);
-      resource.setData(next);
-      setMutationError(false);
-    } catch {
-      setMutationError(true);
-    } finally {
-      setSaving(false);
-    }
-  }
 
-  function setStatus(id: string, status: PlanAction["status"]) {
-    const next = actions.map((action) => (action.id === id ? { ...action, status } : action));
-    void persistActions(next);
+
+async function setStatus(id: string, status: PlanAction["status"]) {
+  setSaving(true);
+
+  try {
+    const response = await updatePlanAction(id, status);
+    resource.setData(response.actions);
+    setMutationError(false);
+  } catch {
+    setMutationError(true);
+  } finally {
+    setSaving(false);
   }
+}
 
   function regenerate() {
     setSaving(true);
