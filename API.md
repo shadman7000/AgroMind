@@ -145,12 +145,51 @@ Returns `500` if stored plan data is invalid and `503` on database failure.
 ### `PATCH /api/plan/actions/[id]` — Live - Neon (200)
 
 Updates a single action's `status` (`"pending" | "accepted" | "rejected"`) in
-the user's current plan and returns `{ "actions": PlanAction[] }`.
+the user's current plan, logs an `action_status_changed` entry in
+`decision_audit`, and returns `{ "actions": PlanAction[] }`.
 
 - `400`: `{ "error": "Invalid action ID" }` or `{ "error": "Invalid action status" }`.
 - `401`: `{ "error": "Unauthorized" }`.
 - `404`: `{ "error": "Plan action not found" }`.
 - `503`: `{ "error": "Unable to update plan action" }`.
+
+### `POST /api/plan/generate` — Live - Gemini Multi-Agent + Neon (200)
+
+Fuses the user's live Neon `farm`, `fields`, `soil_readings`, `market_prices`,
+`decision_outcomes`, and current weather/disease signals into a `FieldState`,
+runs 4 specialist agents + 1 coordinator agent via `@google/genai` (with
+deterministic multi-agent fallback if `GEMINI_API_KEY` is unset or unavailable),
+persists the generated actions to `plans`, and records a `plan_generated` entry
+in `decision_audit`.
+
+Optional request body: `{ "locale": "en" | "bn" }` (defaults to `"en"`).
+
+Returns:
+`{ "actions": PlanAction[], "summary": string, "conflicts": ConflictResolution[], "specialists": SpecialistReport[], "source": "gemini" | "fallback", "model": string | null, "locale": "en" | "bn", "auditId": string }`.
+
+### `POST /api/plan/translate` — Live - Gemini + Neon (200)
+
+Translates the currently stored AI plan and its latest `plan_generated` audit
+metadata (`summary`, `specialists`, `conflicts`, `actions`) into `{ "locale": "en" | "bn" }`
+and persists the translated copy. Returns `{ "actions": PlanAction[], "latestGeneration": LatestGenerationMeta | null, "translated": boolean }`.
+
+### `GET /api/plan/audit` — Live - Neon (200)
+
+Returns the user's latest plan generation metadata, recent `decision_audit`
+events, and recent `decision_outcomes`:
+`{ "latestGeneration": LatestGenerationMeta | null, "audit": AuditEntry[], "outcomes": DecisionOutcome[] }`.
+
+### `POST /api/plan/outcomes` — Live - Neon (201)
+
+Records a farmer-reported outcome for an action so future AI plan runs adjust
+using outcome memory, and logs an `outcome_logged` event in `decision_audit`.
+Request body: `{ "actionId": string, "actionTitle": string, "rating": "helped" | "neutral" | "hurt", "note"?: string }`.
+
+### `/api/chat` — Live - Gemini Farm Copilot + Neon (200 / 201)
+
+- `GET` (200): returns the user's latest 30 chat messages (`{ "messages": ChatMessage[] }`).
+- `POST` (201): accepts `{ "message": string, "locale"?: "en" | "bn" }`, answers using Gemini grounded in live `FieldState` (with deterministic fallback), persists both messages in `chat_messages`, and returns `{ "userMessage": ChatMessage, "assistantMessage": ChatMessage, "source": "gemini" | "fallback", "model": string | null }`.
+- `DELETE` (200): clears the user's `chat_messages` history and returns `{ "success": true }`.
 
 `PlanAction` shape:
 
@@ -364,12 +403,14 @@ Revenue = total yield × expected price per kg.
 Total cost = water + fertilizer + labor + other costs.
 Estimated profit = revenue − total cost.
 
-### `/api/what-if` — Stub - Mock (200; POST returns 400 for invalid input)
+### `/api/what-if` — Live - Neon Persistence (200; POST returns 400 for invalid input)
 
-- `GET` (200): returns the default scenario as `{ "controls": WhatIfControls, "result":
-  WhatIfResult }`.
-- `POST` (200): accepts `{ "controls": WhatIfControls }` and returns the same
-  shape evaluated with those controls. Invalid inputs return `400` with
+- `GET` (200): returns the user's latest saved scenario from `what_if_scenarios`
+  (or the default scenario if none saved yet) as
+  `{ "controls": WhatIfControls, "result": WhatIfResult }`.
+- `POST` (200): accepts `{ "controls": WhatIfControls }`, evaluates it,
+  persists it to `what_if_scenarios` (`id = 'latest'`), and returns the same
+  shape. Invalid inputs return `400` with
   `{ "error": "Invalid what-if controls" }`.
 
 `WhatIfControls`:

@@ -15,6 +15,9 @@ erDiagram
     users ||--o{ jobs : owns
     users ||--o{ plans : owns
     users ||--o{ what_if_scenarios : owns
+    users ||--o{ decision_audit : logs
+    users ||--o{ decision_outcomes : records
+    users ||--o{ chat_messages : sends
     fields ||--o{ soil_readings : "identified by field_id"
 
     users {
@@ -78,6 +81,30 @@ erDiagram
         JSONB result
         TIMESTAMPTZ updated_at
     }
+    decision_audit {
+        TEXT id PK
+        TEXT user_id PK
+        TEXT event_type
+        JSONB payload
+        TIMESTAMPTZ created_at
+    }
+    decision_outcomes {
+        TEXT id PK
+        TEXT user_id PK
+        TEXT action_id
+        TEXT action_title
+        TEXT rating
+        TEXT note
+        TIMESTAMPTZ created_at
+    }
+    chat_messages {
+        TEXT id PK
+        TEXT user_id PK
+        TEXT role
+        TEXT content
+        TEXT source
+        TIMESTAMPTZ created_at
+    }
     schema_migrations {
         TEXT version PK
         TIMESTAMPTZ applied_at
@@ -102,6 +129,9 @@ operate unchanged.
 | `jobs` | `(user_id, job_date, id)` | User-owned `TodayJob` JSONB in `data`. |
 | `plans` | `(user_id, id)` | User-owned `PlanAction[]` JSONB in `actions`. |
 | `what_if_scenarios` | `(user_id, id)` | User-owned scenario `controls` and calculated `result` JSONB. |
+| `decision_audit` | `(user_id, id)` | User-owned audit log of AI plan generations, status changes, and logged outcomes. |
+| `decision_outcomes` | `(user_id, id)` | User-reported outcome ratings (`helped`/`neutral`/`hurt`) and notes fed back into future AI planning. |
+| `chat_messages` | `(user_id, id)` | User-owned Farm Copilot conversation history and AI reply sources. |
 | `schema_migrations` | `version` | Applied migration identifiers and timestamps. |
 
 Every application table that stores JSONB data also has an `updated_at`

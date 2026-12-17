@@ -1,4 +1,5 @@
 
+import crypto from "node:crypto";
 import { todayPlan, cloneActions } from "@/mocks";
 import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
@@ -62,9 +63,9 @@ export async function PATCH(
       return privateJson({ error: "Stored plan data is invalid" }, 500);
     }
 
-    const actionExists = actions.some((action) => action.id === id);
+    const targetAction = actions.find((action) => action.id === id);
 
-    if (!actionExists) {
+    if (!targetAction) {
       return privateJson({ error: "Plan action not found" }, 404);
     }
 
@@ -83,6 +84,21 @@ export async function PATCH(
       DO UPDATE SET
         actions = EXCLUDED.actions,
         updated_at = NOW()
+    `;
+
+    const auditId = `audit-${crypto.randomUUID()}`;
+    await sql`
+      INSERT INTO decision_audit (id, user_id, event_type, payload)
+      VALUES (
+        ${auditId},
+        ${user.userId},
+        'action_status_changed',
+        ${JSON.stringify({
+          actionId: id,
+          actionTitle: targetAction.title,
+          status,
+        })}::jsonb
+      )
     `;
 
     return privateJson({ actions: updatedActions });
