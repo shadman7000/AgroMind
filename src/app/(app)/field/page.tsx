@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiPageState } from "@/components/ApiPageState";
 import { PageEnter } from "@/components/PageEnter";
@@ -28,24 +28,24 @@ export default function FieldPage() {
   const setPlots = resource.setData;
   const [selectedId, setSelectedId] = useState("field-b");
   const [mutationError, setMutationError] = useState<unknown | null>(null);
-  const initialLoadComplete = useRef(false);
+  const [pendingSave, setPendingSave] = useState<FieldPlot | null>(null);
 
   useEffect(() => {
-    if (!resource.data) return;
-    if (!initialLoadComplete.current) {
-      initialLoadComplete.current = true;
-      return;
-    }
+    if (!pendingSave) return;
 
-    const currentPlots = resource.data;
+    const fieldToSave = pendingSave;
     const timeout = window.setTimeout(() => {
-      Promise.all(currentPlots.map((field) => saveField(field))).catch((error: unknown) => {
-        setMutationError(error);
-      });
+      saveField(fieldToSave)
+        .then(() => {
+          setPendingSave((current) => (current === fieldToSave ? null : current));
+        })
+        .catch((error: unknown) => {
+          setMutationError(error);
+        });
     }, 400);
 
     return () => window.clearTimeout(timeout);
-  }, [resource.data]);
+  }, [pendingSave]);
 
   const focus = plots.find((f) => f.id === selectedId) ?? plots[0];
   const thirsty = focus ? focus.moisturePct < 35 : false;
@@ -59,12 +59,14 @@ export default function FieldPage() {
 
   function updateFocus(next: FieldPlot) {
     setMutationError(null);
+    setPendingSave(next);
     setPlots(plots.map((field) => (field.id === next.id ? next : field)));
   }
 
   async function addField() {
     if (!canAdd) return;
     const created = createEmptyField(plots.length);
+    setPendingSave(null);
     try {
       await createField(created);
       setPlots([...plots, created]);
@@ -78,6 +80,7 @@ export default function FieldPage() {
   async function deleteField() {
     if (!focus || !canDelete) return;
     if (!window.confirm(t("field.deleteConfirm", { name: focus.name }))) return;
+    setPendingSave(null);
     try {
       await deleteFieldRequest(focus.id);
       const remaining = plots.filter((f) => f.id !== focus.id);
@@ -91,6 +94,7 @@ export default function FieldPage() {
 
   async function resetDemo() {
     if (!window.confirm(t("field.resetConfirm"))) return;
+    setPendingSave(null);
     try {
       const fresh = await resetFields();
       setPlots(fresh);

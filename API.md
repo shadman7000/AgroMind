@@ -136,6 +136,22 @@ and database failures return `503`.
   `{ "actions": PlanAction[] }`; invalid data returns `400` and database
   failures return `503`.
 
+### `GET /api/plan/today` — Live - Neon (200)
+
+Returns the authenticated user's saved `{ "actions": PlanAction[] }`, validating
+stored actions and falling back to the seeded demo plan when none is saved yet.
+Returns `500` if stored plan data is invalid and `503` on database failure.
+
+### `PATCH /api/plan/actions/[id]` — Live - Neon (200)
+
+Updates a single action's `status` (`"pending" | "accepted" | "rejected"`) in
+the user's current plan and returns `{ "actions": PlanAction[] }`.
+
+- `400`: `{ "error": "Invalid action ID" }` or `{ "error": "Invalid action status" }`.
+- `401`: `{ "error": "Unauthorized" }`.
+- `404`: `{ "error": "Plan action not found" }`.
+- `503`: `{ "error": "Unable to update plan action" }`.
+
 `PlanAction` shape:
 
 ```json
@@ -154,9 +170,12 @@ and database failures return `503`.
 `category` is `water`, `fertilizer`, `pest`, `harvest`, or `monitor`.
 `status` is `pending`, `accepted`, or `rejected`.
 
-### `GET /api/today` — Stub - Mock (200)
+### `GET /api/today` — Hybrid - Neon + Mock (200)
 
-Returns the assembled today dashboard data with this exact response shape:
+Returns the assembled today dashboard data (`farm`, `fields`, `marketPrices`,
+`todayJobs`, and `todayPlan` loaded from Neon Postgres with idempotent demo
+seeding; `recentTempHistory`, `diseaseRisks`, `weatherForecast`, and
+`weatherStations` from mocks) with this exact response shape:
 
 ```ts
 {
@@ -181,6 +200,12 @@ Returns the assembled today dashboard data with this exact response shape:
 `Farm` has `id`, `name`, `location`, `crop`, and `greeting` string properties.
 Array entry shapes are specified below or in the `FieldPlot` and `PlanAction`
 sections.
+
+### `GET /api/jobs/today` — Live - Neon Postgres (200)
+
+Idempotently seeds and returns today's jobs (`Asia/Dhaka` date) for the
+authenticated user as `{ "jobs": TodayJob[] }`. Returns `503` on database
+failure.
 
 ### `GET /api/soil` — Live - Neon Postgres (200; database failure returns 503)
 
@@ -297,7 +322,7 @@ Returns market prices stored in the `market_prices` table in Neon Postgres.
 Returns `MarketPrice[]` using the same response structure documented for `GET /api/costing`.
 
 
-POST /api/costing/estimate — Live - Calculation (200)
+### `POST /api/costing/estimate` — Live - Calculation (200)
 
 Calculates estimated crop yield, revenue, total costs, and profit.
 
@@ -370,7 +395,7 @@ Estimated profit = revenue − total cost.
   "fertilizerKg": 4,
   "waterCost": 34,
   "laborCost": 320,
-  "expectedProfitBdt": 4034,
+  "expectedProfitBdt": 3714,
   "diseaseRiskPct": 35,
   "planSummary": string,
   "riskNote": string,

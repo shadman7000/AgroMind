@@ -1,9 +1,9 @@
 
 import {
   diseaseRisks,
-  farm,
-  fields,
-  marketPrices,
+  farm as seedFarm,
+  fields as seedFields,
+  marketPrices as seedMarketPrices,
   recentTempHistory,
   todayJobs,
   todayPlan,
@@ -13,6 +13,7 @@ import {
 import { logApiFailure, privateJson } from "@/lib/apiResponse";
 import { requireUser } from "@/lib/authGuard";
 import { getDatabase } from "@/lib/database";
+import { ensureUserFarm } from "@/lib/farms";
 import { parsePlanActions } from "@/lib/farmValidation";
 
 const CURRENT_PLAN_ID = "current";
@@ -39,6 +40,56 @@ export async function GET() {
   try {
     const sql = await getDatabase();
     const today = getTodayDate();
+
+    await ensureUserFarm(sql, user.userId);
+
+    const farmRows = await sql`
+      SELECT data FROM farms
+      WHERE user_id = ${user.userId}
+      ORDER BY id
+      LIMIT 1
+    `;
+
+    const existingFields = await sql`
+      SELECT id FROM fields WHERE user_id = ${user.userId} LIMIT 1
+    `;
+    if (existingFields.length === 0) {
+      await Promise.all(
+        seedFields.map((field) =>
+          sql`
+            INSERT INTO fields (id, user_id, data)
+            VALUES (${field.id}, ${user.userId}, ${JSON.stringify(field)}::jsonb)
+            ON CONFLICT (user_id, id) DO NOTHING
+          `,
+        ),
+      );
+    }
+
+    const fieldRows = await sql`
+      SELECT data FROM fields
+      WHERE user_id = ${user.userId}
+      ORDER BY id
+    `;
+
+    const existingPrices = await sql`
+      SELECT crop FROM market_prices LIMIT 1
+    `;
+    if (existingPrices.length === 0) {
+      await Promise.all(
+        seedMarketPrices.map((price) =>
+          sql`
+            INSERT INTO market_prices (crop, data)
+            VALUES (${price.crop}, ${JSON.stringify(price)}::jsonb)
+            ON CONFLICT (crop) DO NOTHING
+          `,
+        ),
+      );
+    }
+
+    const marketPriceRows = await sql`
+      SELECT data FROM market_prices
+      ORDER BY crop
+    `;
 
     // Seed today's jobs without overwriting existing records.
     for (const job of todayJobs) {
@@ -81,11 +132,11 @@ export async function GET() {
     }
 
     return privateJson({
-      farm,
-      fields,
+      farm: farmRows[0]?.data ?? seedFarm,
+      fields: fieldRows.map((row) => row.data),
       recentTempHistory,
       diseaseRisks,
-      marketPrices,
+      marketPrices: marketPriceRows.map((row) => row.data),
       todayJobs: jobRows.map((row) => row.data),
       todayPlan: { actions: savedActions },
       weatherForecast,

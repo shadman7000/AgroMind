@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { fields as defaultFields } from "@/mocks";
 import type { FieldPlot } from "@/mocks/types";
 
 type Parcel = {
@@ -67,6 +68,10 @@ function displayName(
   field: FieldPlot,
   t: (key: string, vars?: Record<string, string | number>) => string,
 ) {
+  const defaultField = defaultFields.find((d) => d.id === field.id);
+  if (defaultField && field.name !== defaultField.name) {
+    return field.name;
+  }
   const key = `field.${field.id}.name`;
   const value = t(key);
   return value === key ? field.name : value;
@@ -76,6 +81,10 @@ function displayCrop(
   field: FieldPlot,
   t: (key: string, vars?: Record<string, string | number>) => string,
 ) {
+  const defaultField = defaultFields.find((d) => d.id === field.id);
+  if (defaultField && field.crop !== defaultField.crop) {
+    return field.crop;
+  }
   const key = `field.${field.id}.crop`;
   const value = t(key);
   return value === key ? field.crop : value;

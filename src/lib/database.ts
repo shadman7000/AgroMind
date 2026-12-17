@@ -66,6 +66,14 @@ export async function getDatabase() {
       `;
 
       await sql`
+        CREATE TABLE IF NOT EXISTS market_prices (
+          crop TEXT PRIMARY KEY,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+
+      await sql`
         CREATE INDEX IF NOT EXISTS soil_readings_user_field_date_idx
         ON soil_readings (user_id, field_id, reading_date DESC)
       `;

@@ -58,6 +58,10 @@ export default function WhatIfPage() {
     );
   }
 
+  const tOrFallback = (key: string, fallback: string) => {
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
   const initialControls = resource.data.controls;
 
   const controlsMeta: {
@@ -247,9 +251,11 @@ export default function WhatIfPage() {
                 <h3 className="display text-xl text-[var(--ink)]">{t("whatif.actions")}</h3>
                 {result.actions.map((action) => (
                   <article key={action.id} className="panel p-3 sm:p-4">
-                    <p className="font-bold text-[var(--ink)]">{t(`plan.${action.id}.title`)}</p>
+                    <p className="font-bold text-[var(--ink)]">
+                      {tOrFallback(`plan.${action.id}.title`, action.title)}
+                    </p>
                     <p className="mt-1 text-sm text-[var(--muted)]">
-                      {t(`plan.${action.id}.why`)}
+                      {tOrFallback(`plan.${action.id}.why`, action.why)}
                     </p>
                   </article>
                 ))}

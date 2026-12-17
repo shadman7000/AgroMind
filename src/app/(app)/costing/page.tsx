@@ -37,6 +37,7 @@ export default function CostingPage() {
   const [waterCost, setWaterCost] = useState(90);
   const [fertCost, setFertCost] = useState(112);
   const [laborCost, setLaborCost] = useState(250);
+  const [otherCost, setOtherCost] = useState(0);
   const [estimate, setEstimate] = useState<CostingEstimate | null>(null);
   const [estimateLoading, setEstimateLoading] = useState(false);
   const [estimateError, setEstimateError] = useState("");
@@ -44,9 +45,9 @@ export default function CostingPage() {
 
   const profit = useMemo(() => {
     const revenue = acres * yieldKg * pricePerKg;
-    const costs = waterCost + fertCost + laborCost;
+    const costs = waterCost + fertCost + laborCost + otherCost;
     return revenue - costs;
-  }, [acres, yieldKg, pricePerKg, waterCost, fertCost, laborCost]);
+  }, [acres, yieldKg, pricePerKg, waterCost, fertCost, laborCost, otherCost]);
 
   function updateInput(setter: (value: number) => void, value: number) {
     estimateRequestId.current += 1;
@@ -57,6 +58,27 @@ export default function CostingPage() {
   }
 
   async function calculateEstimate() {
+    if (
+      !Number.isFinite(acres) ||
+      !Number.isFinite(yieldKg) ||
+      !Number.isFinite(pricePerKg) ||
+      !Number.isFinite(waterCost) ||
+      !Number.isFinite(fertCost) ||
+      !Number.isFinite(laborCost) ||
+      !Number.isFinite(otherCost) ||
+      acres <= 0 ||
+      yieldKg <= 0 ||
+      pricePerKg < 0 ||
+      waterCost < 0 ||
+      fertCost < 0 ||
+      laborCost < 0 ||
+      otherCost < 0
+    ) {
+      setEstimate(null);
+      setEstimateError(t("costing.invalidInput"));
+      return;
+    }
+
     const requestId = ++estimateRequestId.current;
     setEstimateLoading(true);
     setEstimateError("");
@@ -69,6 +91,7 @@ export default function CostingPage() {
         waterCostBdt: waterCost,
         fertilizerCostBdt: fertCost,
         laborCostBdt: laborCost,
+        otherCostBdt: otherCost,
       });
 
       if (estimateRequestId.current === requestId) {
@@ -87,11 +110,12 @@ export default function CostingPage() {
 
   const fields = [
     { label: t("costing.acres"), value: acres, setter: setAcres, min: 0.1, step: 0.1 },
-    { label: t("costing.yield"), value: yieldKg, setter: setYieldKg },
-    { label: t("costing.priceKg"), value: pricePerKg, setter: setPricePerKg },
-    { label: t("costing.water"), value: waterCost, setter: setWaterCost },
-    { label: t("costing.fert"), value: fertCost, setter: setFertCost },
-    { label: t("costing.labor"), value: laborCost, setter: setLaborCost },
+    { label: t("costing.yield"), value: yieldKg, setter: setYieldKg, min: 1 },
+    { label: t("costing.priceKg"), value: pricePerKg, setter: setPricePerKg, min: 0 },
+    { label: t("costing.water"), value: waterCost, setter: setWaterCost, min: 0 },
+    { label: t("costing.fert"), value: fertCost, setter: setFertCost, min: 0 },
+    { label: t("costing.labor"), value: laborCost, setter: setLaborCost, min: 0 },
+    { label: t("costing.other"), value: otherCost, setter: setOtherCost, min: 0 },
   ];
 
   if (loading || error || !marketPrices) {
@@ -182,20 +206,24 @@ export default function CostingPage() {
             <p className="mt-2 text-sm text-[var(--muted)]">
               {t("costing.revenueCosts", {
                 rev: (estimate?.revenueBdt ?? acres * yieldKg * pricePerKg).toLocaleString(),
-                costs: (estimate?.totalCostBdt ?? waterCost + fertCost + laborCost).toLocaleString(),
+                costs: (
+                  estimate?.totalCostBdt ?? waterCost + fertCost + laborCost + otherCost
+                ).toLocaleString(),
               })}
             </p>
             <button
               type="button"
               onClick={calculateEstimate}
               disabled={estimateLoading}
-              className="rounded-none bg-[var(--leaf-deep)] px-5 py-3 font-semibold text-white disabled:opacity-50"
+              className="btn btn-primary mt-4 disabled:opacity-50"
             >
               {estimateLoading ? t("costing.calculating") : t("costing.calculate")}
             </button>
 
             {estimateError && (
-              <p className="text-sm text-[var(--danger)]">{estimateError}</p>
+              <p role="alert" className="mt-2 text-sm text-[var(--danger)]">
+                {estimateError}
+              </p>
             )}
           </motion.div>
         </div>

@@ -31,7 +31,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - Next.js + TypeScript + Tailwind CSS
 - Framer Motion
 - Auth.js v5 Google OAuth with JWT sessions
-- Neon Postgres for account-scoped fields, plans, and persisted market prices; weather, soil, and what-if remain mocked; costing estimates are calculated by the API
+- Neon Postgres for account-scoped farms, fields, soil readings, jobs, plans, and persisted market prices; weather and what-if remain mocked; costing estimates are calculated by the API
 
 ## Staging API and Neon
 

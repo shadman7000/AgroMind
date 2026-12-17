@@ -17,6 +17,10 @@ export async function GET(_request: Request, { params }: RouteContext) {
   if (user instanceof Response) return user;
   const { id } = await params;
 
+  if (!id.trim() || id.length > 100) {
+    return privateJson({ error: "Invalid field ID" }, 400);
+  }
+
   try {
     const sql = await getDatabase();
     const rows = await sql`
@@ -36,6 +40,10 @@ export async function PUT(request: Request, { params }: RouteContext) {
   const user = await requireUser();
   if (user instanceof Response) return user;
   const { id } = await params;
+
+  if (!id.trim() || id.length > 100) {
+    return privateJson({ error: "Invalid field ID" }, 400);
+  }
 
   let field;
   try {
@@ -158,6 +166,10 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   const user = await requireUser();
   if (user instanceof Response) return user;
   const { id } = await params;
+
+  if (!id.trim() || id.length > 100) {
+    return privateJson({ error: "Invalid field ID" }, 400);
+  }
 
   try {
     const sql = await getDatabase();

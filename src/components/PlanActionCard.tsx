@@ -17,6 +17,10 @@ export function PlanActionCard({
   disabled?: boolean;
 }) {
   const { t } = useLocale();
+  const tOrFallback = (key: string, fallback: string) => {
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
 
   const statusStyles: Record<JobStatus, string> = {
     pending: "",
@@ -32,8 +36,12 @@ export function PlanActionCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="display text-xl text-[var(--ink)]">{t(`plan.${action.id}.title`)}</h3>
-          <p className="mt-1 text-sm text-[var(--muted)]">{t(`plan.${action.id}.detail`)}</p>
+          <h3 className="display text-xl text-[var(--ink)]">
+            {tOrFallback(`plan.${action.id}.title`, action.title)}
+          </h3>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            {tOrFallback(`plan.${action.id}.detail`, action.detail)}
+          </p>
         </div>
         <AnimatePresence mode="wait">
           <motion.span
@@ -50,7 +58,9 @@ export function PlanActionCard({
 
       <div className="border border-[var(--ink)] bg-[var(--parchment)] px-4 py-3">
         <p className="mono-label mb-1 text-[var(--leaf-deep)]">{t("common.why")}</p>
-        <p className="text-sm leading-relaxed text-[var(--ink)]">{t(`plan.${action.id}.why`)}</p>
+        <p className="text-sm leading-relaxed text-[var(--ink)]">
+          {tOrFallback(`plan.${action.id}.why`, action.why)}
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-4 text-sm">
@@ -60,7 +70,9 @@ export function PlanActionCard({
         </div>
         <div>
           <p className="text-xs text-[var(--muted)]">{t("common.expectedBenefit")}</p>
-          <p className="font-bold text-[var(--leaf-deep)]">{t(`plan.${action.id}.benefit`)}</p>
+          <p className="font-bold text-[var(--leaf-deep)]">
+            {tOrFallback(`plan.${action.id}.benefit`, action.expectedBenefit)}
+          </p>
         </div>
       </div>
 
